@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Détails Entreprise - {{ entreprise.raison_sociale }}</title>
+    <link rel="stylesheet" href="/geststages/css/style.css">
+</head>
+<body>
+    <div class="sidebar">
+        <ul>
+            <li><a href="/geststages/connexion.php">Accueil</a></li>
+            <li><a href="/geststages/entreprise/liste.php">Entreprise</a></li>
+            <li><a href="/geststages/stagiaire/liste.php">Stagiaire</a></li>
+            <li><a href="/geststages/stagiaire/ajouter.php">Inscription</a></li>
+            <li><a href="/geststages/aide.php">Aide</a></li>
+        </ul>
+    </div>
+    <div class="main-content">
+        <h1>Détails de l'entreprise : {{ entreprise.raison_sociale }}</h1>
+        <div class="details">
+            <p><strong>Contact :</strong> {{ entreprise.nom_contact }}</p>
+            <p><strong>Responsable :</strong> {{ entreprise.nom_resp }}</p>
+            <p><strong>Adresse :</strong> {{ entreprise.rue_entreprise }}, {{ entreprise.ville_entreprise }} ({{ entreprise.cp_entreprise }})</p>
+            <p><strong>Email :</strong> {{ entreprise.email }}</p>
+            <p><strong>Niveau :</strong> {{ entreprise.niveau }}</p>
+            <p><strong>Observation :</strong> {{ entreprise.observation }}</p>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modifier l'Étudiant</title>
+    <link rel="stylesheet" href="/geststages/css/style.css">
+</head>
+<body>
+    
+    <div class="main-content">
+        <h1>Modifier l'Étudiant</h1>
+        <form action="" method="POST">
+            <fieldset>
+                <legend>Informations de l'étudiant</legend>
+
+                <label for="nom">Nom *</label>
+                <input type="text" id="nom" name="nom" value="{{ etudiant.nom_etudiant }}" required>
+
+                <label for="prenom">Prénom *</label>
+                <input type="text" id="prenom" name="prenom" value="{{ etudiant.prenom_etudiant }}" required>
+
+                <label for="login">Nom d'utilisateur *</label>
+                <input type="text" id="login" name="login" value="{{ etudiant.login }}" required>
+
+                <label for="password">Mot de passe *</label>
+                <input type="password" id="password" name="password" value="{{ etudiant.mdp }}" required>
+
+                <label for="date_obtention">Date d'obtention du BTS *</label>
+                <input type="date" id="date_obtention" name="date_obtention" value="{{ etudiant.annee_obtention }}" required>
+
+                <label for="classe">Classe *</label>
+                <select id="classe" name="classe" class="form-select" required>
+                    <option value="">-- Sélectionnez une classe --</option>
+                    {% for classe in classes %}
+                        <option value="{{ classe.num_classe }}" 
+                                {% if classe.num_classe == etudiant.num_classe %} selected {% endif %}>
+                            {{ classe.nom_classe }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </fieldset>
+
+            <div class="alert alert-info">
+                Les champs comportant le symbole * sont obligatoires
+            </div>
+            <button type="submit" class="btn btn-primary">Mettre à jour</button>
+            <a href="/geststages/stagiaire/liste.php" class="btn btn-secondary">Annuler</a>
+        </form>
+    </div>
+</body>
+</html>

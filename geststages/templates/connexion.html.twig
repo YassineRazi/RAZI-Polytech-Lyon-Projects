@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connexion</title>
+    <link rel="stylesheet" href="/geststages/css/style.css">
+</head>
+<body>
+    <div class="main-content">
+        <h1>Gestion des Stages</h1>
+        <div class="login-box">
+            <!-- Affichage des messages d'erreur -->
+            {% if message is not empty %}
+                <div class="alert alert-danger">{{ message }}</div>
+            {% endif %}
+
+            <!-- Formulaire de connexion -->
+            <form action="/geststages/connexion.php" method="POST">
+                <label for="login">Login :</label>
+                <input type="text" id="login" name="login" required>
+
+                <label for="password">Mot de passe :</label>
+                <input type="password" id="password" name="password" required>
+
+                <label for="role">Vous êtes :</label>
+                <div class="radio-group">
+                    <input type="radio" id="etudiant" name="role" value="etudiant" required>
+                    <label for="etudiant">Étudiant</label>
+                </div>
+                <div class="radio-group">
+                    <input type="radio" id="professeur" name="role" value="professeur" required>
+                    <label for="professeur">Professeur</label>
+                </div>
+
+                <button type="submit">Connexion</button>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

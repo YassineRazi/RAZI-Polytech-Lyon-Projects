@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Étudiants Entreprise</title>
+    <link rel="stylesheet" href="/geststages/css/style.css">
+</head>
+<body>
+    
+    <div class="main-content">
+        <h1>Étudiants liés à l'entreprise</h1>
+        <ul>
+            {% for etudiant in etudiants %}
+                <li>{{ etudiant.nom_etudiant }} {{ etudiant.prenom_etudiant }}</li>
+            {% else %}
+                <p>Aucun étudiant n'est lié à cette entreprise.</p>
+            {% endfor %}
+        </ul>
+    </div>
+</body>
+</html>

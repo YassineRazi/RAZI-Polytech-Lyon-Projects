@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supprimer l'Étudiant</title>
+    <link rel="stylesheet" href="/geststages/css/style.css">
+</head>
+<body>
+  
+    <div class="main-content">
+        <h1>Confirmer la suppression</h1>
+        <p>Voulez-vous vraiment supprimer l'étudiant suivant ?</p>
+        <p><strong>Nom :</strong> {{ etudiant.nom_etudiant }}</p>
+        <p><strong>Prénom :</strong> {{ etudiant.prenom_etudiant }}</p>
+
+        <form action="" method="POST">
+            <button type="submit" class="btn btn-danger">Confirmer</button>
+            <a href="/geststages/stagiaire/liste.php" class="btn btn-secondary">Annuler</a>
+        </form>
+    </div>
+</body>
+</html>
