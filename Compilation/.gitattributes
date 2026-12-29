@@ -1,0 +1,5 @@
+*.sh text eol=lf
+# La Javadoc fournie ne compte pas dans les langages du dépôt
+*.html linguist-documentation
+*.js linguist-vendored
+*.css linguist-vendored
