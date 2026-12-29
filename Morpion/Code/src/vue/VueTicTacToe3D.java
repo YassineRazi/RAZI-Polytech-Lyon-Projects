@@ -221,7 +221,7 @@ public class VueTicTacToe3D extends JFrame implements Observer {
                         String couleur = caseModele.getPiece().getCouleur();
                         if ("BLANC".equals(couleur)) {
                             caseGraphique.setText("X");
-                            caseGraphique.setForeground(new Color(211, 211, 211));
+                            caseGraphique.setForeground(new Color(40, 90, 200));
                         } else if ("NOIR".equals(couleur)) {
                             caseGraphique.setText("O");
                             caseGraphique.setForeground(new Color(0, 0, 0));

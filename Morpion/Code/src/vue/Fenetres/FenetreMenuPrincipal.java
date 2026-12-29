@@ -27,9 +27,9 @@ public class FenetreMenuPrincipal extends JFrame {
         mainPanel.setBackground(new Color(200, 220, 250));
 
         // Création des boutons avec images
-        btnJouer = new JButton(new ImageIcon("images/Boutons/jouer.png"));
-        btnParametres = new JButton(new ImageIcon("images/Boutons/parametres.png"));
-        btnQuitter = new JButton(new ImageIcon("images/Boutons/quitter.png"));
+        btnJouer = new JButton(new ImageIcon("images/Boutons/Jouer.png"));
+        btnParametres = new JButton(new ImageIcon("images/Boutons/Parametres.png"));
+        btnQuitter = new JButton(new ImageIcon("images/Boutons/Quitter.png"));
 
         // Paramètres esthétiques
         JButton[] boutons = {btnJouer, btnParametres, btnQuitter};
@@ -132,9 +132,9 @@ public class FenetreMenuPrincipal extends JFrame {
 
 
     /**
-     * Ferme proprement la fenêtre du menu principal.
+     * Quitte le programme.
      */
     private void quitterProgramme() {
-        this.dispose();
+        System.exit(0); // arrête aussi les parties encore en attente d'un coup
     }
 }

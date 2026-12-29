@@ -105,18 +105,18 @@ public class VueEchec extends JFrame implements Observer {
      * </p>
      */
     private void chargerLesIcones() {
-        icoRoiB = chargerIcone("Images/wK.png");
-        icoRoiN = chargerIcone("Images/bK.png");
-        icoReineB = chargerIcone("Images/wQ.png");
-        icoReineN = chargerIcone("Images/bQ.png");
-        icoTourB = chargerIcone("Images/wR.png");
-        icoTourN = chargerIcone("Images/bR.png");
-        icoFouB = chargerIcone("Images/wB.png");
-        icoFouN = chargerIcone("Images/bB.png");
-        icoCavalierB = chargerIcone("Images/wN.png");
-        icoCavalierN = chargerIcone("Images/bN.png");
-        icoPionB = chargerIcone("Images/wP.png");
-        icoPionN = chargerIcone("Images/bP.png");
+        icoRoiB = chargerIcone("images/wK.png");
+        icoRoiN = chargerIcone("images/bK.png");
+        icoReineB = chargerIcone("images/wQ.png");
+        icoReineN = chargerIcone("images/bQ.png");
+        icoTourB = chargerIcone("images/wR.png");
+        icoTourN = chargerIcone("images/bR.png");
+        icoFouB = chargerIcone("images/wB.png");
+        icoFouN = chargerIcone("images/bB.png");
+        icoCavalierB = chargerIcone("images/wN.png");
+        icoCavalierN = chargerIcone("images/bN.png");
+        icoPionB = chargerIcone("images/wP.png");
+        icoPionN = chargerIcone("images/bP.png");
     }
 
     /**

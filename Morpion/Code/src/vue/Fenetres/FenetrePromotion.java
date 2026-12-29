@@ -68,7 +68,7 @@ public class FenetrePromotion extends JDialog {
             default -> "";
         };
         String prefixe = couleur.equalsIgnoreCase("Blanc") ? "w" : "b";
-        String imagePath = "Images/" + prefixe + suffixe + ".png";
+        String imagePath = "images/" + prefixe + suffixe + ".png";
 
         JButton button = new JButton(new ImageIcon(imagePath));
         button.addActionListener(e -> {
