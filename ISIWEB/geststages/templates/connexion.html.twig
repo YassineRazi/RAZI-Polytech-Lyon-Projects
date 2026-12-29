@@ -1,0 +1,27 @@
+{% extends 'base.html.twig' %}
+{% import 'macros.html.twig' as m %}
+
+{% block titre %}Connexion{% endblock %}
+
+{% block corps %}
+    <main class="connexion">
+        <div>
+            <h1 class="marque">Gest<b>Stages</b></h1>
+            <p class="doux">Entreprises, étudiants et stages au même endroit.</p>
+        </div>
+        <form class="panneau" action="/geststages/connexion.php" method="POST">
+            {% if error %}<p class="message erreur" role="alert">{{ error }}</p>{% endif %}
+            {{ m.champ('Identifiant', 'login', login, 'text', true) }}
+            {{ m.champ('Mot de passe', 'password', '', 'password', true) }}
+            <div class="role" role="radiogroup" aria-label="Vous êtes">
+                {% for valeur, nom in {'etudiant': 'Étudiant', 'professeur': 'Professeur'} %}
+                    <label>
+                        <input type="radio" class="cache" id="{{ valeur }}" name="role" value="{{ valeur }}" {{ choix == valeur ? 'checked' }}>
+                        <span>{{ nom }}</span>
+                    </label>
+                {% endfor %}
+            </div>
+            <button type="submit" class="bouton">Se connecter</button>
+        </form>
+    </main>
+{% endblock %}

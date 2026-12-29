@@ -1,0 +1,21 @@
+{# Champ de formulaire : libellé, nom, valeur, type, obligatoire #}
+{% macro champ(libelle, nom, valeur, type, requis) %}
+    <div>
+        <label for="{{ nom }}">{{ libelle }}{{ requis ? ' *' }}</label>
+        <input type="{{ type|default('text') }}" id="{{ nom }}" name="{{ nom }}" value="{{ valeur }}" {{ requis ? 'required' }}>
+    </div>
+{% endmacro %}
+
+{# Boutons à droite d'une ligne de tableau #}
+{% macro outils(dossier, id, nom, confirmation, role, jeton) %}
+    <a class="icone" href="/geststages/{{ dossier }}/{{ dossier == 'entreprise' ? 'description' : 'voir' }}.php?id={{ id }}" aria-label="Voir {{ nom }}" title="Voir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></a>
+    {% if role == 'professeur' %}
+        <a class="icone" href="/geststages/stagiaire/inscription/ajouter.php?{{ dossier == 'entreprise' ? 'num_entreprise' : 'num_etudiant' }}={{ id }}" aria-label="Inscrire un stage pour {{ nom }}" title="Inscrire un stage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+        <a class="icone" href="/geststages/{{ dossier }}/modifier.php?id={{ id }}" aria-label="Modifier {{ nom }}" title="Modifier"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg></a>
+        <form method="post" action="/geststages/{{ dossier }}/supprimer.php" data-confirmer="{{ confirmation }}">
+            <input type="hidden" name="jeton" value="{{ jeton }}">
+            <input type="hidden" name="id" value="{{ id }}">
+            <button class="icone danger" aria-label="Supprimer {{ nom }}" title="Supprimer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
+        </form>
+    {% endif %}
+{% endmacro %}

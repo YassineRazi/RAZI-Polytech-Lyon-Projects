@@ -1,0 +1,37 @@
+{% extends 'base.html.twig' %}
+
+{% block titre %}{{ entreprise.raison_sociale }}{% endblock %}
+{% block section %}entreprise{% endblock %}
+{% block actions %}<a class="bouton second" href="/geststages/entreprise/liste.php">Retour à la liste</a>{% endblock %}
+
+{% block contenu %}
+    <section class="panneau">
+        <dl>
+            {% for libelle, valeur in {
+                'Contact': entreprise.nom_contact,
+                'Responsable': entreprise.nom_resp,
+                'Adresse': entreprise.rue_entreprise ~ ', ' ~ entreprise.cp_entreprise ~ ' ' ~ entreprise.ville_entreprise,
+                'Téléphone': entreprise.tel_entreprise,
+                'Email': entreprise.email,
+                'Site': entreprise.site_entreprise,
+                'Niveau': entreprise.niveau,
+                'Observation': entreprise.observation
+            }|filter(v => v) %}
+                <div><dt>{{ libelle }}</dt><dd>{{ valeur }}</dd></div>
+            {% endfor %}
+        </dl>
+    </section>
+    <section class="panneau fiche">
+        <h2>Stages accueillis</h2>
+        <ul>
+            {% for stage in stages %}
+                <li>
+                    <a href="/geststages/stagiaire/voir.php?id={{ stage.num_etudiant }}">{{ stage.etudiant }}</a>
+                    <div class="doux">{{ stage.type_stage|capitalize }}, du {{ stage.debut_stage|date('d/m/Y') }} au {{ stage.fin_stage|date('d/m/Y') }}, suivi par {{ stage.professeur }}</div>
+                </li>
+            {% else %}
+                <li class="doux">Aucun stage pour le moment.</li>
+            {% endfor %}
+        </ul>
+    </section>
+{% endblock %}

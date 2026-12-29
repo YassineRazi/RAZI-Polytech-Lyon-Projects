@@ -1,0 +1,30 @@
+{% extends 'base.html.twig' %}
+{% import 'macros.html.twig' as m %}
+
+{% block titre %}Entreprises{% endblock %}
+{% block section %}entreprise{% endblock %}
+
+{% block actions %}
+    <input class="filtre" type="search" aria-label="Rechercher une entreprise" placeholder="Nom, responsable, ville…" data-filtre="#entreprises">
+    {% if role == 'professeur' %}<a href="/geststages/entreprise/creer.php" class="bouton">Ajouter une entreprise</a>{% endif %}
+{% endblock %}
+
+{% block contenu %}
+    <div class="panneau tableau">
+        <table id="entreprises">
+            <thead><tr><th>Entreprise</th><th>Responsable</th><th>Ville</th><th>Email</th><th><span class="cache">Actions</span></th></tr></thead>
+            <tbody>
+                {% for entreprise in entreprises %}
+                    <tr>
+                        <td>{{ entreprise.raison_sociale }}</td>
+                        <td>{{ entreprise.nom_resp }}</td>
+                        <td>{{ entreprise.ville_entreprise }}</td>
+                        <td>{{ entreprise.email }}</td>
+                        <td class="outils">{{ m.outils('entreprise', entreprise.num_entreprise, entreprise.raison_sociale, 'Supprimer cette entreprise ?', role, jeton) }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="vide" data-vide {{ entreprises ? 'hidden' }}>Aucune entreprise trouvée.</p>
+    </div>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends 'base.html.twig' %}
+{% import 'macros.html.twig' as m %}
+{% set etudiant = etudiant|default(null) %}
+
+{% block titre %}{{ etudiant|default(null) ? 'Modifier un étudiant' : 'Ajouter un étudiant' }}{% endblock %}
+{% block section %}stagiaire{% endblock %}
+{% block largeur %}etroite{% endblock %}
+
+{% block contenu %}
+    <form class="panneau" method="POST" action="/geststages/stagiaire/{{ etudiant ? 'modifier.php?id=' ~ etudiant.num_etudiant : 'traitement_ajouter.php' }}">
+        <input type="hidden" name="jeton" value="{{ jeton }}">
+        <div class="champs">
+            {{ m.champ('Nom', 'nom', etudiant ? etudiant.nom_etudiant, 'text', true) }}
+            {{ m.champ('Prénom', 'prenom', etudiant ? etudiant.prenom_etudiant, 'text', true) }}
+            <div>
+                <label for="identifiant">Identifiant * (8 caractères au plus)</label>
+                <input type="text" id="identifiant" name="{{ etudiant ? 'login' : 'username' }}" value="{{ etudiant ? etudiant.login }}" maxlength="8" required>
+            </div>
+            <div>
+                <label for="password">Mot de passe {{ etudiant ? '(vide = inchangé)' : '*' }}</label>
+                <input type="password" id="password" name="password" minlength="8" maxlength="30" autocomplete="new-password" {{ etudiant ? '' : 'required' }}>
+            </div>
+            {{ m.champ("Date d'obtention du BTS", 'date_obtention', etudiant ? etudiant.annee_obtention, 'date', not etudiant) }}
+            <div>
+                <label for="classe">Classe *</label>
+                <select id="classe" name="classe" required>
+                    {% for classe in classes %}
+                        <option value="{{ classe.num_classe }}" {{ etudiant and classe.num_classe == etudiant.num_classe ? 'selected' }}>{{ classe.nom_classe }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% if not etudiant %}
+                <div class="large">
+                    <label for="entreprise">Entreprise du stage (facultatif)</label>
+                    <select id="entreprise" name="num_entreprise">
+                        <option value="">Choisir plus tard</option>
+                        {% for entreprise in entreprises %}
+                            <option value="{{ entreprise.num_entreprise }}" {{ entreprise.num_entreprise == num_entreprise ? 'selected' }}>{{ entreprise.raison_sociale }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            {% endif %}
+        </div>
+        <div class="actions">
+            <button type="submit" class="bouton">{{ etudiant ? 'Enregistrer' : 'Ajouter et inscrire son stage' }}</button>
+            <a href="/geststages/stagiaire/liste.php" class="bouton second">Annuler</a>
+        </div>
+    </form>
+{% endblock %}

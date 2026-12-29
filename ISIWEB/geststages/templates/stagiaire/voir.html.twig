@@ -1,0 +1,27 @@
+{% extends 'base.html.twig' %}
+
+{% block titre %}{{ etudiant.prenom_etudiant }} {{ etudiant.nom_etudiant }}{% endblock %}
+{% block section %}stagiaire{% endblock %}
+{% block actions %}<a class="bouton second" href="/geststages/stagiaire/liste.php">Retour à la liste</a>{% endblock %}
+
+{% block contenu %}
+    <section class="panneau">
+        <dl>
+            <div><dt>Classe</dt><dd>{{ etudiant.nom_classe }}</dd></div>
+            <div><dt>Date d'obtention du BTS</dt><dd>{{ etudiant.annee_obtention ? etudiant.annee_obtention|date('d/m/Y') : 'Non spécifiée' }}</dd></div>
+        </dl>
+    </section>
+    <section class="panneau fiche">
+        <h2>Stages</h2>
+        <ul>
+            {% for stage in stages %}
+                <li>
+                    <a href="/geststages/entreprise/description.php?id={{ stage.num_entreprise }}">{{ stage.raison_sociale }}</a>
+                    <div class="doux">{{ stage.type_stage|capitalize }}, du {{ stage.debut_stage|date('d/m/Y') }} au {{ stage.fin_stage|date('d/m/Y') }}, suivi par {{ stage.professeur }}</div>
+                </li>
+            {% else %}
+                <li class="doux">Aucun stage pour le moment.</li>
+            {% endfor %}
+        </ul>
+    </section>
+{% endblock %}

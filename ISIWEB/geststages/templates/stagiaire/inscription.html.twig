@@ -1,0 +1,46 @@
+{% extends 'base.html.twig' %}
+{% import 'macros.html.twig' as m %}
+
+{% block titre %}Inscrire un stage{% endblock %}
+{% block section %}stagiaire{% endblock %}
+{% block largeur %}etroite{% endblock %}
+
+{% block contenu %}
+    <form class="panneau" action="/geststages/stagiaire/inscription/ajouter.php" method="POST">
+        <input type="hidden" name="jeton" value="{{ jeton }}">
+        <div class="champs">
+            {% for liste in choix %}
+                <div>
+                    <label for="{{ liste.champ }}">{{ liste.libelle }} *</label>
+                    <select id="{{ liste.champ }}" name="{{ liste.champ }}" required>
+                        <option value="">Choisir</option>
+                        {% for option in liste.options %}
+                            <option value="{{ option.id }}" {% if option.id == (valeurs[liste.champ] ?? '') %}selected{% endif %}>{{ option.nom }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            {% endfor %}
+            <div>
+                <label for="type_stage">Type *</label>
+                <select id="type_stage" name="type_stage" required>
+                    <option value="stage">Stage</option>
+                    <option value="alternance" {% if (valeurs.type_stage ?? '') == 'alternance' %}selected{% endif %}>Alternance</option>
+                </select>
+            </div>
+            {{ m.champ('Date de début', 'debut_stage', valeurs.debut_stage ?? '', 'date', true) }}
+            {{ m.champ('Date de fin', 'fin_stage', valeurs.fin_stage ?? '', 'date', true) }}
+            <div class="large">
+                <label for="desc_projet">Description du projet</label>
+                <textarea id="desc_projet" name="desc_projet" rows="4">{{ valeurs.desc_projet ?? '' }}</textarea>
+            </div>
+            <div class="large">
+                <label for="observation_stage">Observation</label>
+                <textarea id="observation_stage" name="observation_stage" rows="2">{{ valeurs.observation_stage ?? '' }}</textarea>
+            </div>
+        </div>
+        <div class="actions">
+            <button type="submit" class="bouton">Inscrire le stage</button>
+            <a href="/geststages/stagiaire/liste.php" class="bouton second">Annuler</a>
+        </div>
+    </form>
+{% endblock %}

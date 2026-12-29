@@ -1,0 +1,33 @@
+{% extends 'base.html.twig' %}
+{% import 'macros.html.twig' as m %}
+
+{% block titre %}Étudiants et stages{% endblock %}
+{% block section %}stagiaire{% endblock %}
+
+{% block actions %}
+    <input class="filtre" type="search" aria-label="Rechercher un étudiant" placeholder="Nom, entreprise, professeur…" data-filtre="#etudiants">
+    {% if role == 'professeur' %}
+        <a href="/geststages/stagiaire/inscription/ajouter.php" class="bouton second">Inscrire un stage</a>
+        <a href="/geststages/stagiaire/ajouter.php" class="bouton">Ajouter un étudiant</a>
+    {% endif %}
+{% endblock %}
+
+{% block contenu %}
+    <div class="panneau tableau">
+        <table id="etudiants">
+            <thead><tr><th>Étudiant</th><th>Entreprise</th><th>Professeur</th><th><span class="cache">Actions</span></th></tr></thead>
+            <tbody>
+                {% for etudiant in etudiants %}
+                    {% set nom = etudiant.nom_etudiant ~ ' ' ~ etudiant.prenom_etudiant %}
+                    <tr>
+                        <td>{{ nom }}</td>
+                        <td>{% if etudiant.entreprise %}{{ etudiant.entreprise }}{% else %}<span class="doux">Non attribuée</span>{% endif %}</td>
+                        <td>{% if etudiant.professeur %}{{ etudiant.professeur }}{% else %}<span class="doux">Non attribué</span>{% endif %}</td>
+                        <td class="outils">{{ m.outils('stagiaire', etudiant.num_etudiant, nom, 'Supprimer cet étudiant ?', role, jeton) }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="vide" data-vide {{ etudiants ? 'hidden' }}>Aucun étudiant trouvé.</p>
+    </div>
+{% endblock %}
