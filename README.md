@@ -15,4 +15,4 @@ Les étudiants consultent les entreprises et les stages. Les professeurs peuvent
 
 ## Limites connues
 
-Projet pédagogique, à ne pas mettre en ligne tel quel : les mots de passe de la base d'exemple sont en clair et les suppressions passent par un simple lien.
+Projet pédagogique, à ne pas mettre en ligne tel quel : les mots de passe de la base d'exemple sont enregistrés en clair.

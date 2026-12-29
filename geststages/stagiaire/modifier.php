@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/auth_professeur.php';
-require_once('../config/db.php');
-require_once('../vendor/autoload.php');
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/twig.php';
 if (!isset($_GET['id'])) {
     die("ID de l'étudiant manquant.");
 }
@@ -13,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nom = $_POST['nom'];
     $prenom = $_POST['prenom'];
     $login = $_POST['login'];
-    $password = $_POST['password'];
+    $password = $_POST['password'] ?: null; // laissé vide : inchangé
     $date_obtention = $_POST['date_obtention'] ?: null;
     $classe = $_POST['classe'];
 
@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         SET nom_etudiant = :nom, 
             prenom_etudiant = :prenom, 
             login = :login, 
-            mdp = :password, 
+            mdp = COALESCE(:password, mdp), 
             annee_obtention = :date_obtention, 
             num_classe = :classe
         WHERE num_etudiant = :num_etudiant
@@ -42,9 +42,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
-// Affichée après le traitement du formulaire : une redirection est impossible après du HTML
-include('sidebar.php');
-
 // Fetch current student details
 $query = $pdo->prepare("SELECT * FROM etudiant WHERE num_etudiant = :num_etudiant");
 $query->execute(['num_etudiant' => $num_etudiant]);
@@ -59,12 +56,7 @@ $classesQuery = $pdo->prepare("SELECT * FROM classe");
 $classesQuery->execute();
 $classes = $classesQuery->fetchAll(PDO::FETCH_ASSOC);
 
-// Initialize Twig
-$loader = new \Twig\Loader\FilesystemLoader('../templates');
-$twig = new \Twig\Environment($loader, ['cache' => false]);
-
-echo $twig->render('stagiaire/modifier.html.twig', [
+echo $twig->render('stagiaire/formulaire.html.twig', [
     'etudiant' => $etudiant,
     'classes' => $classes,  // Pass the available classes to the template
 ]);
-?>

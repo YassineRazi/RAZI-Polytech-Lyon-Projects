@@ -1,31 +1,27 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Détails de l'Étudiant</title>
-    <link rel="stylesheet" href="/geststages/css/style.css">
-</head>
-<body>
-   
-    <div class="main-content">
-        <h1>Détails de l'Étudiant</h1>
-        <p><strong>Nom :</strong> {{ etudiant.nom_etudiant }}</p>
-        <p><strong>Prénom :</strong> {{ etudiant.prenom_etudiant }}</p>
-        <p><strong>Classe :</strong> {{ etudiant.nom_classe }}</p>
-        <p><strong>Date d'obtention du BTS :</strong> {{ etudiant.annee_obtention ? etudiant.annee_obtention|date('d/m/Y') : 'Non spécifiée' }}</p>
+{% extends 'base.html.twig' %}
 
-        <h2 class="h4">Stages</h2>
-        {% if stages is empty %}
-            <p>Aucun stage.</p>
-        {% endif %}
+{% block titre %}{{ etudiant.prenom_etudiant }} {{ etudiant.nom_etudiant }}{% endblock %}
+{% block section %}stagiaire{% endblock %}
+{% block actions %}<a class="bouton second" href="/geststages/stagiaire/liste.php">Retour à la liste</a>{% endblock %}
+
+{% block contenu %}
+    <section class="panneau">
+        <dl>
+            <div><dt>Classe</dt><dd>{{ etudiant.nom_classe }}</dd></div>
+            <div><dt>Date d'obtention du BTS</dt><dd>{{ etudiant.annee_obtention ? etudiant.annee_obtention|date('d/m/Y') : 'Non spécifiée' }}</dd></div>
+        </dl>
+    </section>
+    <section class="panneau fiche">
+        <h2>Stages</h2>
         <ul>
             {% for stage in stages %}
-                <li>{{ stage.raison_sociale }} ({{ stage.type_stage }}), du {{ stage.debut_stage|date('d/m/Y') }} au {{ stage.fin_stage|date('d/m/Y') }}, suivi par {{ stage.professeur }}</li>
+                <li>
+                    <a href="/geststages/entreprise/description.php?id={{ stage.num_entreprise }}">{{ stage.raison_sociale }}</a>
+                    <div class="doux">{{ stage.type_stage|capitalize }}, du {{ stage.debut_stage|date('d/m/Y') }} au {{ stage.fin_stage|date('d/m/Y') }}, suivi par {{ stage.professeur }}</div>
+                </li>
+            {% else %}
+                <li class="doux">Aucun stage pour le moment.</li>
             {% endfor %}
         </ul>
-
-        <a href="/geststages/stagiaire/liste.php" class="btn btn-secondary">Retour à la liste</a>
-    </div>
-</body>
-</html>
+    </section>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends 'base.html.twig' %}
+
+{% block titre %}Aide{% endblock %}
+{% block section %}aide{% endblock %}
+{% block largeur %}etroite{% endblock %}
+
+{% block contenu %}
+    <div class="faq">
+        <details open>
+            <summary>Comment rechercher une entreprise ou un étudiant ?</summary>
+            <p>Ouvrez la page « Entreprises » ou « Étudiants » et écrivez dans le champ de recherche. La liste se réduit pendant la frappe.</p>
+        </details>
+        <details>
+            <summary>Comment voir toutes les informations d'une entreprise ?</summary>
+            <p>Cliquez sur l'œil au bout de sa ligne. Sa fiche montre aussi les stages qu'elle a accueillis.</p>
+        </details>
+        <details>
+            <summary>Comment inscrire un stage ?</summary>
+            <p>Cette action est réservée aux professeurs. Cliquez sur le signe « + » à côté d'une entreprise ou d'un étudiant, puis remplissez le formulaire.</p>
+        </details>
+        <details>
+            <summary>Pourquoi je ne peux pas supprimer un étudiant ou une entreprise ?</summary>
+            <p>Tant qu'un stage lui est lié, la suppression est bloquée pour ne pas perdre l'historique.</p>
+        </details>
+    </div>
+{% endblock %}

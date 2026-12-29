@@ -1,20 +1,18 @@
 <?php
 require_once __DIR__ . '/../config/auth.php';
-require_once '../config/db.php';
-require_once '../vendor/autoload.php';
-// Initialisation de Twig
-$loader = new \Twig\Loader\FilesystemLoader('../templates');
-$twig = new \Twig\Environment($loader, [
-    'cache' => '../cache',
-]);
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/twig.php';
 
-// Récupérer les étudiants liés à une entreprise
-$num_entreprise = $_GET['id'];
-$query = $pdo->prepare("SELECT * FROM etudiant JOIN stage ON etudiant.num_etudiant = stage.num_etudiant WHERE stage.num_entreprise = :id");
-$query->execute(['id' => $num_entreprise]);
-$etudiants = $query->fetchAll(PDO::FETCH_ASSOC);
+// Étudiants liés à une entreprise par un stage
+$query = $pdo->prepare("
+    SELECT DISTINCT p.num_etudiant, CONCAT(p.prenom_etudiant, ' ', p.nom_etudiant) AS nom
+    FROM etudiant p JOIN stage s ON s.num_etudiant = p.num_etudiant
+    WHERE s.num_entreprise = :id
+    ORDER BY nom
+");
+$query->execute(['id' => $_GET['id'] ?? 0]);
 
-// Rendu du template
-echo $twig->render('stagiaire/listetu.html.twig', [ 
-    'etudiants' => $etudiants,
+echo $twig->render('entreprise/personnes.html.twig', [
+    'titre' => "Étudiants liés à l'entreprise",
+    'personnes' => $query->fetchAll(PDO::FETCH_ASSOC),
 ]);

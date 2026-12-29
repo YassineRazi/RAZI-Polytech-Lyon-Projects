@@ -1,19 +1,9 @@
 <?php
 require_once __DIR__ . '/../config/auth.php';
-require_once('../config/db.php');
-require_once('../vendor/autoload.php');
-include('sidebar.php');
-
-// Initialisation de Twig
-$loader = new \Twig\Loader\FilesystemLoader('../templates');
-$twig = new \Twig\Environment($loader, [
-    'cache' => false,
-]);
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/twig.php';
 
 try {
-    // Récupérer le rôle de l'utilisateur
-    $role = $_SESSION['role'];
-
     // Requête de base
     $sql = "SELECT * FROM entreprise WHERE 1=1";
     $params = [];
@@ -32,6 +22,7 @@ try {
         $params[':nom_resp'] = '%' . $_GET['nom_resp'] . '%';
     }
 
+    $sql .= " ORDER BY raison_sociale";
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     $entreprises = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -39,9 +30,6 @@ try {
     // Rendu du template Twig
     echo $twig->render('entreprise/liste.html.twig', [
         'entreprises' => $entreprises,
-        'role' => $role,
-        'message' => isset($_GET['message']) ? $_GET['message'] : null,
-        'error' => isset($_GET['error']) ? $_GET['error'] : null,
     ]);
 } catch (PDOException $e) {
     die("Erreur : " . $e->getMessage());

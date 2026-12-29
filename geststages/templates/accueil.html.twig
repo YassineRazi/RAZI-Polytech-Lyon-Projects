@@ -1,0 +1,36 @@
+{% extends 'base.html.twig' %}
+
+{% block titre %}Bienvenue, {{ prenom }}{% endblock %}
+{% block section %}accueil{% endblock %}
+
+{% block contenu %}
+    <div class="chiffres">
+        <a class="panneau" href="/geststages/entreprise/liste.php"><b>{{ entreprises }}</b> entreprises</a>
+        <a class="panneau" href="/geststages/stagiaire/liste.php"><b>{{ etudiants }}</b> étudiants</a>
+        <a class="panneau" href="#chronologie"><b>{{ nb_stages }}</b> {{ nb_stages > 1 ? 'stages' : 'stage' }}</a>
+    </div>
+
+    <section class="panneau" id="chronologie">
+        <h2>Derniers stages</h2>
+        {% if stages %}
+            <div class="chrono">
+                <ul>
+                    {% for stage in stages %}
+                        <li>
+                            <div>
+                                <a href="/geststages/stagiaire/voir.php?id={{ stage.num_etudiant }}">{{ stage.etudiant }}</a>
+                                <div class="doux">{{ stage.raison_sociale }}</div>
+                            </div>
+                            <div class="piste" title="Du {{ stage.debut_stage|date('d/m/Y') }} au {{ stage.fin_stage|date('d/m/Y') }}">
+                                <i style="left: {{ stage.gauche }}%; width: {{ stage.largeur }}%"></i>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+                <p class="bornes doux"><span>{{ debut|date('m/Y') }}</span><span>{{ fin|date('m/Y') }}</span></p>
+            </div>
+        {% else %}
+            <p class="vide">Aucun stage inscrit pour le moment.</p>
+        {% endif %}
+    </section>
+{% endblock %}

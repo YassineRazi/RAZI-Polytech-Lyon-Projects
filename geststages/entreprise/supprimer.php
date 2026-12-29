@@ -2,8 +2,8 @@
 require_once __DIR__ . '/../config/auth_professeur.php';
 include('../config/db.php');
 
-if (isset($_GET['id'])) {
-    $num_entreprise = $_GET['id'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id'])) {
+    $num_entreprise = $_POST['id'];
 
     try {
         // Une entreprise liée à un stage ne peut pas être supprimée (clé étrangère)

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block titre %}{% endblock %} · GestStages</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Saira:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/geststages/css/app.css">
+</head>
+<body>
+{% block corps %}
+    <header class="barre">
+        <div>
+            <a class="marque" href="/geststages/accueil.php">Gest<b>Stages</b></a>
+            {% set section = block('section') is defined ? block('section') : '' %}
+            <nav>
+                {% for lien in [['accueil', 'Accueil', 'accueil.php'], ['entreprise', 'Entreprises', 'entreprise/liste.php'], ['stagiaire', 'Étudiants', 'stagiaire/liste.php'], ['aide', 'Aide', 'aide.php']] %}
+                    <a href="/geststages/{{ lien[2] }}" {% if section == lien[0] %}aria-current="page"{% endif %}>{{ lien[1] }}</a>
+                {% endfor %}
+            </nav>
+            <div class="profil">
+                <span>{{ prenom }} <span class="doux">({{ role }})</span></span>
+                <form method="post" action="/geststages/deconnexion.php">
+                    <button class="icone" aria-label="Déconnexion" title="Déconnexion"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg></button>
+                </form>
+            </div>
+        </div>
+    </header>
+    <main class="page {% block largeur %}{% endblock %}">
+        <div class="entete">
+            <h1>{{ block('titre') }}</h1>
+            <div class="actions">{% block actions %}{% endblock %}</div>
+        </div>
+        {% if message %}<p class="message" role="status">{{ message }}</p>{% endif %}
+        {% if error %}<p class="message erreur" role="alert">{{ error }}</p>{% endif %}
+        {% block contenu %}{% endblock %}
+    </main>
+{% endblock %}
+    <script src="/geststages/js/app.js"></script>
+</body>
+</html>

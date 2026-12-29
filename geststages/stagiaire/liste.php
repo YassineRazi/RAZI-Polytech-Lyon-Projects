@@ -1,14 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/auth.php';
-require_once('../config/db.php');
-require_once('../vendor/autoload.php');
-include('sidebar.php');
-
-// Initialisation de Twig
-$loader = new \Twig\Loader\FilesystemLoader('../templates');
-$twig = new \Twig\Environment($loader, [
-    'cache' => false, // Désactiver le cache pour le développement
-]);
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/twig.php';
 
 try {
     // Requête de base
@@ -42,6 +35,7 @@ try {
         $params[':entreprise'] = '%' . $_GET['entreprise'] . '%';
     }
 
+    $sql .= " ORDER BY e.nom_etudiant, e.prenom_etudiant, s.debut_stage DESC";
     $query = $pdo->prepare($sql);
     $query->execute($params);
 
@@ -50,9 +44,6 @@ try {
     // Rendre le template avec les données
     echo $twig->render('stagiaire/liste.html.twig', [
         'etudiants' => $etudiants,
-        'role' => $_SESSION['role'],
-        'message' => $_GET['message'] ?? null,
-        'error' => $_GET['error'] ?? null,
     ]);
 } catch (PDOException $e) {
     die("Erreur lors de la récupération des données : " . $e->getMessage());

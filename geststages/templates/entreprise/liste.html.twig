@@ -1,190 +1,30 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Liste des Entreprises</title>
-    <link rel="stylesheet" href="/geststages/css/style.css">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <style>
-        .action-icons img {
-            width: 24px;
-            height: 24px;
-            margin-right: 10px;
-            cursor: pointer;
-            transition: transform 0.2s ease, filter 0.2s ease;
-        }
+{% extends 'base.html.twig' %}
+{% import 'macros.html.twig' as m %}
 
-        .action-icons img:hover {
-            transform: scale(1.1);
-        }
+{% block titre %}Entreprises{% endblock %}
+{% block section %}entreprise{% endblock %}
 
-        /* Couleurs personnalisées pour les icônes */
-        .action-icons .voir {
-            filter: invert(42%) sepia(90%) saturate(512%) hue-rotate(190deg) brightness(95%) contrast(90%);
-        }
+{% block actions %}
+    <input class="filtre" type="search" aria-label="Rechercher une entreprise" placeholder="Nom, responsable, ville…" data-filtre="#entreprises">
+    {% if role == 'professeur' %}<a href="/geststages/entreprise/creer.php" class="bouton">Ajouter une entreprise</a>{% endif %}
+{% endblock %}
 
-        .action-icons .modifier {
-            filter: invert(50%) sepia(100%) saturate(523%) hue-rotate(10deg) brightness(95%) contrast(90%);
-        }
-
-        .action-icons .supprimer {
-            filter: invert(40%) sepia(90%) saturate(600%) hue-rotate(360deg) brightness(85%) contrast(90%);
-        }
-
-        .action-icons .inscrire {
-            filter: invert(30%) sepia(85%) saturate(400%) hue-rotate(110deg) brightness(95%) contrast(85%);
-        }
-
-        .main-content {
-            margin: 0 auto;
-            max-width: 1200px;
-        }
-
-        .table-responsive {
-            overflow-x: auto;
-        }
-
-        .search-box {
-            border: 1px solid #ddd;
-            padding: 20px;
-            border-radius: 8px;
-            background-color: #f9f9f9;
-            margin-bottom: 20px;
-        }
-    </style>
-</head>
-<body>
-
-    <div class="main-content">
-        <h1 class="text-center mb-4">Liste des Entreprises</h1>
-
-        <!-- Messages d'erreur ou de succès -->
-        {% if error %}
-            <div class="alert alert-danger">{{ error }}</div>
-        {% endif %}
-        {% if message %}
-            <div class="alert alert-success">{{ message }}</div>
-        {% endif %}
-
-        <!-- Ajouter une entreprise -->
-        {% if role == 'professeur' %}
-            <div class="text-end mb-3">
-                <a href="/geststages/entreprise/creer.php" class="btn btn-primary">Ajouter une entreprise</a>
-            </div>
-        {% endif %}
-
-        <!-- Bouton de recherche -->
-        <div class="text-end mb-3">
-            <button class="btn btn-info" onclick="toggleSearch()">Rechercher une entreprise</button>
-        </div>
-
-        <!-- Boîte de recherche -->
-        <div id="search-box" class="search-box mb-4" style="display: none;">
-            <h2 class="h5 mb-3">Rechercher une entreprise</h2>
-            <form id="searchForm" class="row g-3">
-                <div class="col-12">
-                    <label for="raison_sociale" class="form-label">Raison Sociale :</label>
-                    <input type="text" id="raison_sociale" name="raison_sociale" class="form-control" placeholder="Entrez la raison sociale">
-                </div>
-
-                <div class="col-12">
-                    <label for="ville" class="form-label">Ville :</label>
-                    <input type="text" id="ville" name="ville" class="form-control" placeholder="Entrez la ville">
-                </div>
-
-                <div class="col-12">
-                    <label for="nom_resp" class="form-label">Nom du Responsable :</label>
-                    <input type="text" id="nom_resp" name="nom_resp" class="form-control" placeholder="Entrez le nom du responsable">
-                </div>
-
-                <div class="col-12 text-end">
-                    <button type="button" class="btn btn-secondary" onclick="filterTable()">Rechercher</button>
-                </div>
-            </form>
-        </div>
-
-        <!-- Tableau des entreprises -->
-        <div class="table-responsive">
-            <table class="table table-striped table-hover w-100" id="entreprisesTable">
-                <thead class="table-dark">
+{% block contenu %}
+    <div class="panneau tableau">
+        <table id="entreprises">
+            <thead><tr><th>Entreprise</th><th>Responsable</th><th>Ville</th><th>Email</th><th><span class="cache">Actions</span></th></tr></thead>
+            <tbody>
+                {% for entreprise in entreprises %}
                     <tr>
-                        <th>Opération</th>
-                        <th>Entreprise</th>
-                        <th>Responsable</th>
-                        <th>Ville</th>
-                        <th>Email</th>
+                        <td>{{ entreprise.raison_sociale }}</td>
+                        <td>{{ entreprise.nom_resp }}</td>
+                        <td>{{ entreprise.ville_entreprise }}</td>
+                        <td>{{ entreprise.email }}</td>
+                        <td class="outils">{{ m.outils('entreprise', entreprise.num_entreprise, entreprise.raison_sociale, 'Supprimer cette entreprise ?', role, jeton) }}</td>
                     </tr>
-                </thead>
-                <tbody>
-                    {% for entreprise in entreprises %}
-                        <tr>
-                            <td class="action-icons">
-                                <a href="/geststages/entreprise/description.php?id={{ entreprise.num_entreprise }}">
-                                    <img src="/geststages/images/voir.png" class="voir" alt="Voir" title="Voir">
-                                </a>
-                                {% if role == 'professeur' %}
-                                    <a href="/geststages/entreprise/modifier.php?id={{ entreprise.num_entreprise }}">
-                                        <img src="/geststages/images/modifier.png" class="modifier" alt="Modifier" title="Modifier">
-                                    </a>
-                                    <a href="/geststages/entreprise/supprimer.php?id={{ entreprise.num_entreprise }}" 
-                                       onclick="return confirm('Êtes-vous sûr de vouloir supprimer cette entreprise ?')">
-                                        <img src="/geststages/images/supprimer.png" class="supprimer" alt="Supprimer" title="Supprimer">
-                                    </a>
-                                {% endif %}
-                                {% if role == 'professeur' %}
-                                    <a href="/geststages/stagiaire/inscription/ajouter.php?num_entreprise={{ entreprise.num_entreprise }}">
-                                        <img src="/geststages/images/inscrire.png" class="inscrire" alt="Inscrire" title="Inscrire">
-                                    </a>
-                                {% endif %}
-                            </td>
-                            <td class="raison-sociale">{{ entreprise.raison_sociale }}</td>
-                            <td class="responsable">{{ entreprise.nom_resp }}</td>
-                            <td class="ville">{{ entreprise.ville_entreprise }}</td>
-                            <td>{{ entreprise.email }}</td>
-                        </tr>
-                    {% else %}
-                        <tr>
-                            <td colspan="5" class="text-center">Aucune entreprise trouvée.</td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="vide" data-vide {{ entreprises ? 'hidden' }}>Aucune entreprise trouvée.</p>
     </div>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha3/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        // Fonction pour afficher/masquer la boîte de recherche
-        function toggleSearch() {
-            const searchBox = document.getElementById("search-box");
-            searchBox.style.display = searchBox.style.display === "none" || searchBox.style.display === "" ? "block" : "none";
-        }
-
-        // Fonction pour filtrer les entreprises
-        function filterTable() {
-            const raisonSociale = document.getElementById("raison_sociale").value.toLowerCase();
-            const ville = document.getElementById("ville").value.toLowerCase();
-            const nomResp = document.getElementById("nom_resp").value.toLowerCase();
-
-            const rows = document.querySelectorAll("#entreprisesTable tbody tr");
-
-            rows.forEach(row => {
-                const raison = row.querySelector(".raison-sociale").textContent.toLowerCase();
-                const villeRow = row.querySelector(".ville").textContent.toLowerCase();
-                const resp = row.querySelector(".responsable").textContent.toLowerCase();
-
-                if (
-                    (raison.includes(raisonSociale) || !raisonSociale) &&
-                    (villeRow.includes(ville) || !ville) &&
-                    (resp.includes(nomResp) || !nomResp)
-                ) {
-                    row.style.display = "";
-                } else {
-                    row.style.display = "none";
-                }
-            });
-        }
-    </script>
-</body>
-</html>
+{% endblock %}

@@ -1,14 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/auth_professeur.php';
-require_once('../config/db.php');
-require_once('../vendor/autoload.php');
-
-
-// Initialisation de Twig
-$loader = new \Twig\Loader\FilesystemLoader('../templates');
-$twig = new \Twig\Environment($loader, [
-    'cache' => false, // Désactiver le cache pour le développement
-]);
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/twig.php';
 
 // Vérifier si un ID est passé dans l'URL
 if (!isset($_GET['id'])) {
@@ -53,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Rendu du template Twig
-echo $twig->render('entreprise/modifier.html.twig', [
+echo $twig->render('entreprise/formulaire.html.twig', [
     'entreprise' => $entreprise,
     'num_entreprise' => $num_entreprise,
 ]);

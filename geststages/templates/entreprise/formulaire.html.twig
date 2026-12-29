@@ -1,0 +1,63 @@
+{% extends 'base.html.twig' %}
+{% import 'macros.html.twig' as m %}
+{% set entreprise = entreprise|default(null) %}
+
+{% block titre %}{{ entreprise|default(null) ? 'Modifier une entreprise' : 'Ajouter une entreprise' }}{% endblock %}
+{% block section %}entreprise{% endblock %}
+{% block largeur %}etroite{% endblock %}
+
+{% block contenu %}
+    <form class="panneau" method="POST" action="/geststages/entreprise/{{ entreprise ? 'modifier.php?id=' ~ num_entreprise : 'traitement_creation.php' }}">
+        <input type="hidden" name="jeton" value="{{ jeton }}">
+        {% if entreprise %}
+            <div class="champs">
+                {{ m.champ('Raison sociale', 'raison_sociale', entreprise.raison_sociale, 'text', true) }}
+                {{ m.champ('Responsable', 'nom_resp', entreprise.nom_resp, 'text', true) }}
+                {{ m.champ('Ville', 'ville_entreprise', entreprise.ville_entreprise, 'text', true) }}
+                {{ m.champ('Email', 'email', entreprise.email, 'email', true) }}
+            </div>
+        {% else %}
+            <fieldset>
+                <legend>Entreprise</legend>
+                <div class="champs">
+                    {{ m.champ('Nom', 'nom_entreprise', '', 'text', true) }}
+                    {{ m.champ('Contact', 'nom_contact') }}
+                    {{ m.champ('Responsable', 'nom_responsable') }}
+                </div>
+            </fieldset>
+            <fieldset>
+                <legend>Coordonnées</legend>
+                <div class="champs">
+                    {{ m.champ('Rue', 'rue_entreprise', '', 'text', true) }}
+                    {{ m.champ('Code postal', 'cp_entreprise', '', 'text', true) }}
+                    {{ m.champ('Ville', 'ville_entreprise', '', 'text', true) }}
+                    {{ m.champ('Téléphone', 'tel_entreprise', '', 'tel', true) }}
+                    {{ m.champ('Fax', 'fax_entreprise', '', 'tel') }}
+                    {{ m.champ('Email', 'email', '', 'email') }}
+                </div>
+            </fieldset>
+            <fieldset>
+                <legend>Autres informations</legend>
+                <div class="champs">
+                    {{ m.champ('Site web', 'site_entreprise', '', 'url') }}
+                    <div>
+                        <label for="niveau">Niveau</label>
+                        <select id="niveau" name="niveau">
+                            <option>BAC+1</option>
+                            <option>BAC+2</option>
+                        </select>
+                    </div>
+                    <div class="large">
+                        <label for="observation">Observation</label>
+                        <textarea id="observation" name="observation" rows="3"></textarea>
+                    </div>
+                </div>
+            </fieldset>
+        {% endif %}
+        <p class="doux">Les champs marqués * sont obligatoires.</p>
+        <div class="actions">
+            <button type="submit" class="bouton">{{ entreprise ? 'Enregistrer' : "Ajouter l'entreprise" }}</button>
+            <a href="/geststages/entreprise/liste.php" class="bouton second">Annuler</a>
+        </div>
+    </form>
+{% endblock %}

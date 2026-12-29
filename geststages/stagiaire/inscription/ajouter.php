@@ -1,12 +1,9 @@
 <?php
 require_once __DIR__ . '/../../config/auth_professeur.php';
 require_once __DIR__ . '/../../config/db.php';
-require_once __DIR__ . '/../../vendor/autoload.php';
+require_once __DIR__ . '/../../config/twig.php';
 
-$loader = new \Twig\Loader\FilesystemLoader(__DIR__ . '/../../templates');
-$twig = new \Twig\Environment($loader, ['cache' => false]);
-
-$erreur = $_GET['error'] ?? null;
+$erreur = null;
 // Valeurs du formulaire : celles envoyées, sinon celles passées dans l'adresse
 $valeurs = $_SERVER['REQUEST_METHOD'] === 'POST' ? $_POST : $_GET;
 
@@ -58,6 +55,5 @@ echo $twig->render('stagiaire/inscription.html.twig', [
         ['champ' => 'num_prof', 'libelle' => 'Professeur', 'options' => $professeurs],
     ],
     'valeurs' => $valeurs,
-    'message' => $_GET['message'] ?? null,
     'error' => $erreur,
 ]);

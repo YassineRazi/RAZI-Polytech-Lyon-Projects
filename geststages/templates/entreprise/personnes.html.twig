@@ -1,0 +1,17 @@
+{% extends 'base.html.twig' %}
+
+{% block titre %}{{ titre }}{% endblock %}
+{% block section %}entreprise{% endblock %}
+{% block largeur %}etroite{% endblock %}
+
+{% block contenu %}
+    <div class="panneau fiche">
+        <ul>
+            {% for personne in personnes %}
+                <li>{{ personne.nom }}</li>
+            {% else %}
+                <li class="doux">Personne n'est lié à cette entreprise.</li>
+            {% endfor %}
+        </ul>
+    </div>
+{% endblock %}

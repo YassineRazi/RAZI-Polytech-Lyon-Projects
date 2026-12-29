@@ -1,8 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/auth.php';
-require_once('../config/db.php');
-require_once('../vendor/autoload.php');
-include('sidebar.php');
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/twig.php';
 if (!isset($_GET['id'])) {
     die("ID de l'étudiant manquant.");
 }
@@ -30,12 +29,7 @@ $query = $pdo->prepare("
 $query->execute(['num_etudiant' => $num_etudiant]);
 $stages = $query->fetchAll(PDO::FETCH_ASSOC);
 
-// Initialisation de Twig
-$loader = new \Twig\Loader\FilesystemLoader('../templates');
-$twig = new \Twig\Environment($loader, ['cache' => false]);
-
 echo $twig->render('stagiaire/voir.html.twig', [
     'etudiant' => $etudiant,
     'stages' => $stages,
 ]);
-?>
