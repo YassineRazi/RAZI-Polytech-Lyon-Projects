@@ -4,10 +4,14 @@ Application web de gestion des stages : entreprises, étudiants, professeurs et 
 
 ## Installation
 
-1. Copier le dossier `geststages` dans `htdocs` (XAMPP). L'application attend l'adresse `/geststages`.
-2. Importer `geststages/sql/geststages.sql` dans MySQL. Les données sont des exemples.
-3. Adapter les identifiants de la base dans `geststages/config/db.php`.
-4. Ouvrir `http://localhost/geststages/connexion.php`.
+Il faut PHP 8 (avec les extensions `pdo_mysql` et `mbstring`) et MySQL.
+
+1. Importer `geststages/sql/geststages.sql` dans MySQL. Les données sont des exemples.
+2. Adapter les identifiants de la base dans `geststages/config/db.php`.
+3. Depuis la racine du dépôt, lancer `php -S localhost:8000`. Avec XAMPP, copier plutôt le dossier `geststages` dans `htdocs`.
+4. Ouvrir `http://localhost:8000/geststages/connexion.php`. Compte d'exemple : `shaann01` / `shaann01` (professeur).
+
+Les étudiants consultent les entreprises et les stages. Les professeurs peuvent aussi ajouter, modifier, supprimer et inscrire des stages.
 
 ## Limites connues
 

@@ -64,6 +64,13 @@
     <div class="main-content">
         <h1 class="text-center mb-4">Liste des Étudiants et leurs Stages</h1>
 
+        {% if message %}
+            <div class="alert alert-success">{{ message }}</div>
+        {% endif %}
+        {% if error %}
+            <div class="alert alert-danger">{{ error }}</div>
+        {% endif %}
+
         <!-- Bouton pour afficher/masquer le formulaire de recherche -->
         <div class="text-center mb-4">
             <button id="toggleSearchBtn" class="btn btn-primary">Rechercher un étudiant</button>
@@ -95,9 +102,12 @@
         </div>
 
         <!-- Bouton d'ajout -->
-        <div style="margin-bottom: 20px;">
-            <a href="/geststages/stagiaire/ajouter.php" class="btn btn-primary">Ajouter un étudiant</a>
-        </div>
+        {% if role == 'professeur' %}
+            <div style="margin-bottom: 20px;">
+                <a href="/geststages/stagiaire/ajouter.php" class="btn btn-primary">Ajouter un étudiant</a>
+                <a href="/geststages/stagiaire/inscription/ajouter.php" class="btn btn-primary">Inscrire un stage</a>
+            </div>
+        {% endif %}
 
         <!-- Liste des étudiants -->
         {% if etudiants is not empty %}
@@ -118,13 +128,15 @@
                                     <a href="/geststages/stagiaire/voir.php?id={{ etudiant.num_etudiant }}">
                                         <img src="/geststages/images/voir.png" class="voir" alt="Voir" title="Voir">
                                     </a>
-                                    <a href="/geststages/stagiaire/modifier.php?id={{ etudiant.num_etudiant }}">
-                                        <img src="/geststages/images/modifier.png" class="modifier" alt="Modifier" title="Modifier">
-                                    </a>
-                                    <a href="/geststages/stagiaire/supprimer.php?id={{ etudiant.num_etudiant }}" 
-                                       onclick="return confirm('Êtes-vous sûr de vouloir supprimer cet étudiant ?')">
-                                        <img src="/geststages/images/supprimer.png" class="supprimer" alt="Supprimer" title="Supprimer">
-                                    </a>
+                                    {% if role == 'professeur' %}
+                                        <a href="/geststages/stagiaire/modifier.php?id={{ etudiant.num_etudiant }}">
+                                            <img src="/geststages/images/modifier.png" class="modifier" alt="Modifier" title="Modifier">
+                                        </a>
+                                        <a href="/geststages/stagiaire/supprimer.php?id={{ etudiant.num_etudiant }}" 
+                                           onclick="return confirm('Êtes-vous sûr de vouloir supprimer cet étudiant ?')">
+                                            <img src="/geststages/images/supprimer.png" class="supprimer" alt="Supprimer" title="Supprimer">
+                                        </a>
+                                    {% endif %}
                                 </td>
                                 <td>{{ etudiant.nom_etudiant }} {{ etudiant.prenom_etudiant }}</td>
                                 <td>{{ etudiant.entreprise ?? 'Non attribuée' }}</td>

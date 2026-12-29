@@ -50,6 +50,9 @@ try {
     // Rendre le template avec les données
     echo $twig->render('stagiaire/liste.html.twig', [
         'etudiants' => $etudiants,
+        'role' => $_SESSION['role'],
+        'message' => $_GET['message'] ?? null,
+        'error' => $_GET['error'] ?? null,
     ]);
 } catch (PDOException $e) {
     die("Erreur lors de la récupération des données : " . $e->getMessage());

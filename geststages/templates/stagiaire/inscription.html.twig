@@ -1,0 +1,43 @@
+{% extends "stagiaire/formulaire_base.html.twig" %}
+
+{% block titre %}Inscrire un Stage{% endblock %}
+
+{% block formulaire %}
+            <form action="/geststages/stagiaire/inscription/ajouter.php" method="POST">
+                {% for liste in choix %}
+                    <div class="mb-3">
+                        <label for="{{ liste.champ }}" class="form-label">{{ liste.libelle }} *</label>
+                        <select id="{{ liste.champ }}" name="{{ liste.champ }}" class="form-select" required>
+                            <option value="">-- Sélectionnez --</option>
+                            {% for option in liste.options %}
+                                <option value="{{ option.id }}" {% if option.id == (valeurs[liste.champ] ?? '') %}selected{% endif %}>{{ option.nom }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                {% endfor %}
+                <div class="mb-3">
+                    <label for="debut" class="form-label">Date de début *</label>
+                    <input type="date" id="debut" name="debut_stage" class="form-control" value="{{ valeurs.debut_stage ?? '' }}" required>
+                </div>
+                <div class="mb-3">
+                    <label for="fin" class="form-label">Date de fin *</label>
+                    <input type="date" id="fin" name="fin_stage" class="form-control" value="{{ valeurs.fin_stage ?? '' }}" required>
+                </div>
+                <div class="mb-3">
+                    <label for="type" class="form-label">Type *</label>
+                    <select id="type" name="type_stage" class="form-select" required>
+                        <option value="stage">Stage</option>
+                        <option value="alternance" {% if (valeurs.type_stage ?? '') == 'alternance' %}selected{% endif %}>Alternance</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label for="description" class="form-label">Description du projet</label>
+                    <textarea id="description" name="desc_projet" class="form-control" rows="3">{{ valeurs.desc_projet ?? '' }}</textarea>
+                </div>
+                <div class="mb-3">
+                    <label for="observation" class="form-label">Observation</label>
+                    <textarea id="observation" name="observation_stage" class="form-control" rows="2">{{ valeurs.observation_stage ?? '' }}</textarea>
+                </div>
+                <button type="submit" class="btn btn-custom w-100">Inscrire le stage</button>
+            </form>
+{% endblock %}

@@ -132,9 +132,11 @@
                                         <img src="/geststages/images/supprimer.png" class="supprimer" alt="Supprimer" title="Supprimer">
                                     </a>
                                 {% endif %}
-                                <a href="/geststages/stagiaire/ajouter.php?num_entreprise={{ entreprise.num_entreprise }}">
-                                    <img src="/geststages/images/inscrire.png" class="inscrire" alt="Inscrire" title="Inscrire">
-                                </a>
+                                {% if role == 'professeur' %}
+                                    <a href="/geststages/stagiaire/inscription/ajouter.php?num_entreprise={{ entreprise.num_entreprise }}">
+                                        <img src="/geststages/images/inscrire.png" class="inscrire" alt="Inscrire" title="Inscrire">
+                                    </a>
+                                {% endif %}
                             </td>
                             <td class="raison-sociale">{{ entreprise.raison_sociale }}</td>
                             <td class="responsable">{{ entreprise.nom_resp }}</td>

@@ -1,81 +1,63 @@
 <?php
-include '../config/db.php';
-// Récupération des listes pour les sélecteurs
+require_once __DIR__ . '/../../config/auth_professeur.php';
+require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../vendor/autoload.php';
+
+$loader = new \Twig\Loader\FilesystemLoader(__DIR__ . '/../../templates');
+$twig = new \Twig\Environment($loader, ['cache' => false]);
+
+$erreur = $_GET['error'] ?? null;
+// Valeurs du formulaire : celles envoyées, sinon celles passées dans l'adresse
+$valeurs = $_SERVER['REQUEST_METHOD'] === 'POST' ? $_POST : $_GET;
+
 try {
-    $entreprises = $pdo->query("SELECT num_entreprise, raison_sociale FROM entreprise")->fetchAll(PDO::FETCH_ASSOC);
-    $etudiants = $pdo->query("SELECT num_etudiant, CONCAT(nom_etudiant, ' ', prenom_etudiant) AS nom_complet FROM etudiant")->fetchAll(PDO::FETCH_ASSOC);
-    $professeurs = $pdo->query("SELECT num_prof, CONCAT(nom_prof, ' ', prenom_prof) AS nom_complet FROM professeur")->fetchAll(PDO::FETCH_ASSOC);
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $obligatoires = ['num_entreprise', 'num_etudiant', 'num_prof', 'debut_stage', 'fin_stage', 'type_stage'];
+        $manquants = array_filter($obligatoires, fn($champ) => empty($_POST[$champ]));
+
+        if ($manquants) {
+            $erreur = 'Tous les champs marqués * sont obligatoires.';
+        } elseif (!in_array($_POST['type_stage'], ['stage', 'alternance'], true)) {
+            $erreur = 'Type de stage inconnu.';
+        } elseif ($_POST['fin_stage'] < $_POST['debut_stage']) {
+            $erreur = 'La fin du stage doit être après son début.';
+        } else {
+            $stmt = $pdo->prepare("INSERT INTO stage (debut_stage, fin_stage, type_stage, desc_projet, observation_stage, num_etudiant, num_prof, num_entreprise)
+                                   VALUES (:debut, :fin, :type, :description, :observation, :etudiant, :prof, :entreprise)");
+            $stmt->execute([
+                ':debut' => $_POST['debut_stage'],
+                ':fin' => $_POST['fin_stage'],
+                ':type' => $_POST['type_stage'],
+                ':description' => $_POST['desc_projet'] ?? '',
+                ':observation' => $_POST['observation_stage'] ?? '',
+                ':etudiant' => $_POST['num_etudiant'],
+                ':prof' => $_POST['num_prof'],
+                ':entreprise' => $_POST['num_entreprise'],
+            ]);
+            header('Location: /geststages/stagiaire/liste.php?message=' . urlencode('Stage inscrit avec succès.'));
+            exit;
+        }
+    }
+} catch (PDOException $e) {
+    $erreur = "Erreur lors de l'inscription : " . $e->getMessage();
+}
+
+try {
+    // Récupération des listes pour les sélecteurs
+    $entreprises = $pdo->query("SELECT num_entreprise AS id, raison_sociale AS nom FROM entreprise ORDER BY nom")->fetchAll(PDO::FETCH_ASSOC);
+    $etudiants = $pdo->query("SELECT num_etudiant AS id, CONCAT(nom_etudiant, ' ', prenom_etudiant) AS nom FROM etudiant ORDER BY nom")->fetchAll(PDO::FETCH_ASSOC);
+    $professeurs = $pdo->query("SELECT num_prof AS id, CONCAT(nom_prof, ' ', prenom_prof) AS nom FROM professeur ORDER BY nom")->fetchAll(PDO::FETCH_ASSOC);
 } catch (PDOException $e) {
     die("Erreur lors de la récupération des données : " . $e->getMessage());
 }
-?>
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Inscription d'un Stage</title>
-    <link rel="stylesheet" href="../css/style.css">
-</head>
-<body>
-    <?php include '../sidebar.php'; ?>
-    <div class="main-content">
-        <h1>Inscription d'un Stage</h1>
-        <form action="traitement_ajouter.php" method="POST">
-            <fieldset>
-                <legend>Contact</legend>
-                <label for="entreprise">Entreprise *</label>
-                <select id="entreprise" name="num_entreprise" required>
-                    <option value="">Sélectionnez une entreprise</option>
-                    <?php foreach ($entreprises as $entreprise): ?>
-                        <option value="<?= $entreprise['num_entreprise'] ?>"><?= htmlspecialchars($entreprise['raison_sociale']) ?></option>
-                    <?php endforeach; ?>
-                </select>
 
-                <label for="etudiant">Étudiant *</label>
-                <select id="etudiant" name="num_etudiant" required>
-                    <option value="">Sélectionnez un étudiant</option>
-                    <?php foreach ($etudiants as $etudiant): ?>
-                        <option value="<?= $etudiant['num_etudiant'] ?>"><?= htmlspecialchars($etudiant['nom_complet']) ?></option>
-                    <?php endforeach; ?>
-                </select>
-
-                <label for="professeur">Professeur *</label>
-                <select id="professeur" name="num_prof" required>
-                    <option value="">Sélectionnez un professeur</option>
-                    <?php foreach ($professeurs as $professeur): ?>
-                        <option value="<?= $professeur['num_prof'] ?>"><?= htmlspecialchars($professeur['nom_complet']) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </fieldset>
-
-            <fieldset>
-                <legend>Description du Stage</legend>
-                <label for="debut-stage">Date de début du stage *</label>
-                <input type="date" id="debut-stage" name="debut_stage" required>
-
-                <label for="fin-stage">Date de fin du stage *</label>
-                <input type="date" id="fin-stage" name="fin_stage" required>
-
-                <label for="type-stage">Type de stage *</label>
-                <select id="type-stage" name="type_stage" required>
-                    <option value="">Sélectionnez un type</option>
-                    <option value="Stage">Stage</option>
-                    <option value="Alternance">Alternance</option>
-                </select>
-
-                <label for="desc-projet">Description du projet :</label>
-                <textarea id="desc-projet" name="desc_projet"></textarea>
-
-                <label for="observation">Observation :</label>
-                <textarea id="observation" name="observation_stage"></textarea>
-            </fieldset>
-
-            <div class="alert alert-info">
-                Les champs comportant le symbole * sont obligatoires
-            </div>
-            <button type="submit">Inscrire</button>
-        </form>
-    </div>
-</body>
-</html>
+echo $twig->render('stagiaire/inscription.html.twig', [
+    'choix' => [
+        ['champ' => 'num_entreprise', 'libelle' => 'Entreprise', 'options' => $entreprises],
+        ['champ' => 'num_etudiant', 'libelle' => 'Étudiant', 'options' => $etudiants],
+        ['champ' => 'num_prof', 'libelle' => 'Professeur', 'options' => $professeurs],
+    ],
+    'valeurs' => $valeurs,
+    'message' => $_GET['message'] ?? null,
+    'error' => $erreur,
+]);

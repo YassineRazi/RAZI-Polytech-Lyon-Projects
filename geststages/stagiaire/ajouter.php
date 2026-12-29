@@ -1,12 +1,12 @@
 <?php
-require_once __DIR__ . '/../config/auth.php';
+require_once __DIR__ . '/../config/auth_professeur.php';
 require_once('../config/db.php');
 require_once('../vendor/autoload.php');
 
 // Initialisation de Twig
 $loader = new \Twig\Loader\FilesystemLoader('../templates');
 $twig = new \Twig\Environment($loader, [
-    'cache' => '../cache',
+    'cache' => false, // Désactiver le cache pour le développement
 ]);
 
 try {

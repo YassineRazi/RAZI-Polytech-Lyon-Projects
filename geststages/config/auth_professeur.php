@@ -3,6 +3,7 @@
 require_once __DIR__ . '/auth.php';
 
 if ($_SESSION['role'] !== 'professeur') {
-    header('Location: /geststages/entreprise/liste.php?error=' . urlencode('Action réservée aux professeurs.'));
+    $rubrique = strpos($_SERVER['SCRIPT_NAME'], '/stagiaire/') !== false ? 'stagiaire' : 'entreprise';
+    header("Location: /geststages/$rubrique/liste.php?error=" . urlencode('Action réservée aux professeurs.'));
     exit;
 }

@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/../config/auth.php';
+require_once __DIR__ . '/../config/auth_professeur.php';
 require_once('../config/db.php');
 require_once('../vendor/autoload.php');
 if (!isset($_GET['id'])) {
@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $prenom = $_POST['prenom'];
     $login = $_POST['login'];
     $password = $_POST['password'];
-    $date_obtention = $_POST['date_obtention'];
+    $date_obtention = $_POST['date_obtention'] ?: null;
     $classe = $_POST['classe'];
 
     // Update query including all fields
@@ -38,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'num_etudiant' => $num_etudiant,
     ]);
 
-    header("Location: liste.php");
+    header("Location: liste.php?message=" . urlencode("Étudiant modifié avec succès."));
     exit;
 }
 

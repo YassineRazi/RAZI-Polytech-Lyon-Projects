@@ -12,9 +12,18 @@
         <h1>Détails de l'Étudiant</h1>
         <p><strong>Nom :</strong> {{ etudiant.nom_etudiant }}</p>
         <p><strong>Prénom :</strong> {{ etudiant.prenom_etudiant }}</p>
-        <p><strong>Email :</strong> {{ etudiant.email ?? 'Non disponible' }}</p>
-        <p><strong>Classe :</strong> {{ etudiant.classe ?? 'Non attribuée' }}</p>
-        <p><strong>Date d'obtention du BTS :</strong> {{ etudiant.date_obtention ?? 'Non spécifiée' }}</p>
+        <p><strong>Classe :</strong> {{ etudiant.nom_classe }}</p>
+        <p><strong>Date d'obtention du BTS :</strong> {{ etudiant.annee_obtention ? etudiant.annee_obtention|date('d/m/Y') : 'Non spécifiée' }}</p>
+
+        <h2 class="h4">Stages</h2>
+        {% if stages is empty %}
+            <p>Aucun stage.</p>
+        {% endif %}
+        <ul>
+            {% for stage in stages %}
+                <li>{{ stage.raison_sociale }} ({{ stage.type_stage }}), du {{ stage.debut_stage|date('d/m/Y') }} au {{ stage.fin_stage|date('d/m/Y') }}, suivi par {{ stage.professeur }}</li>
+            {% endfor %}
+        </ul>
 
         <a href="/geststages/stagiaire/liste.php" class="btn btn-secondary">Retour à la liste</a>
     </div>
