@@ -35,6 +35,7 @@ public abstract class Jeu extends Observable implements Runnable {
 
     public Jeu(Plateau plateau) {
         SoundManager.playSound("Sounds/game-start.wav");
+        historiqueCoups.clear();
         Jeu.plateau = plateau; // Initialisation du plateau
         new Thread(this).start();
         instance = this;
@@ -46,6 +47,16 @@ public abstract class Jeu extends Observable implements Runnable {
 
 
     public abstract boolean estTermine();
+
+    /** Mémorise un coup joué (nécessaire pour la prise en passant). */
+    protected void enregistrerCoup(Coup c) {
+        historiqueCoups.add(c);
+    }
+
+    /** Oublie les coups de la partie précédente. */
+    protected void viderHistorique() {
+        historiqueCoups.clear();
+    }
 
 
 
@@ -59,11 +70,16 @@ public abstract class Jeu extends Observable implements Runnable {
     public Coup getCoup() {
         synchronized (this) {
             try {
-                wait();
+                // Boucle : un coup envoyé avant l'attente n'est pas perdu
+                while (buffCoup == null) {
+                    wait();
+                }
             } catch (InterruptedException e) {
                 throw new RuntimeException(e);
             }
-            return buffCoup;
+            Coup coup = buffCoup;
+            buffCoup = null;
+            return coup;
         }
     }
 

@@ -111,6 +111,7 @@ public class JeuEchec extends Jeu{
             int dy = destination.getPosY() - origine.getPosY();
             if (dx == 0 && dy == 2) { // petit roque
                 roqueDroite = true;
+                if (roqueInterditCarEchec()) return false;
                 Case c1 = Plateau.getCase(origine.getPosX(), origine.getPosY() + 1);
                 Case c2 = Plateau.getCase(origine.getPosX(), origine.getPosY() + 2);
                 if (caseMenacee(c1, joueurCourant) || caseMenacee(c2, joueurCourant)) {
@@ -123,6 +124,7 @@ public class JeuEchec extends Jeu{
                 tourArrivee = Plateau.getCase(origine.getPosX(), 5);
             } else if (dx == 0 && dy == -2) { // grand roque
                 roqueGauche = true;
+                if (roqueInterditCarEchec()) return false;
                 Case c1 = Plateau.getCase(origine.getPosX(), origine.getPosY() - 1);
                 Case c2 = Plateau.getCase(origine.getPosX(), origine.getPosY() - 2);
                 if (caseMenacee(c1, joueurCourant) || caseMenacee(c2, joueurCourant)) {
@@ -226,16 +228,16 @@ public class JeuEchec extends Jeu{
         if (listener != null) listener.onCoupJoue(joueurCourant, destination);
 
         // Vérifier fin de partie
-        boolean fin = estTermine();
-        if (fin) {
+        enregistrerCoup(premierCoup);
+
+        // Le trait passe à l'adversaire, puis on regarde s'il est mat ou pat
+        joueurCourant = (joueurCourant == JOUEUR_BLANC) ? JOUEUR_NOIR : JOUEUR_BLANC;
+        if (estTermine() && listener != null) {
             if (gagnant != null) {
-                if (listener != null) listener.onPartieTerminee(gagnant);
+                listener.onPartieTerminee(gagnant);
             } else {
-                if (listener != null) listener.onMatchNul();
+                listener.onMatchNul();
             }
-        } else {
-            // Alterner le joueur
-            joueurCourant = (joueurCourant == JOUEUR_BLANC) ? JOUEUR_NOIR : JOUEUR_BLANC;
         }
 
         setChanged();
@@ -291,6 +293,7 @@ public class JeuEchec extends Jeu{
     // Réinitialiser le plateau
         joueurCourant = JOUEUR_BLANC;
         gagnant = null;
+        viderHistorique();
 
         // Vider le plateau
         for (int x = 0; x < plateau.getSizeX(); x++) {
@@ -364,6 +367,15 @@ public class JeuEchec extends Jeu{
             for (int y = 0; y < 8; y++) {
                 Piece p = Plateau.getCase(x, y).getPiece();
                 if (p != null && !p.getCouleur().equalsIgnoreCase(joueur.getCouleur().name())) {
+                    if (p instanceof Pion) {
+                        // Un pion menace ses deux diagonales, même vides, mais pas la case devant lui
+                        int dir = p.getCouleur().equalsIgnoreCase("Blanc") ? -1 : 1;
+                        if (p.getCase().getPosX() + dir == c.getPosX()
+                                && Math.abs(p.getCase().getPosY() - c.getPosY()) == 1) {
+                            return true;
+                        }
+                        continue;
+                    }
                     if (p.getdCA().getCA(p.getCase()).contains(c)) {
                         return true;
                     }
@@ -373,6 +385,14 @@ public class JeuEchec extends Jeu{
         return false;
     }
 
+
+    private boolean roqueInterditCarEchec() {
+        if (!estEnEchec(joueurCourant)) return false;
+        if (listener != null) listener.onCoupInvalide("Roque interdit : votre roi est en échec");
+        setChanged();
+        notifyObservers();
+        return true;
+    }
 
     private void initialiserPieces() {
         // Rois
