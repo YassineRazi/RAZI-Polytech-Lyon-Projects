@@ -19,7 +19,10 @@ public class CalculLV {
         return this.LVtab.get(this.blocToId.get(bloc.trim())).get(1);
     }
 
+    private final ControlGraph cfg;
+
     public CalculLV(ControlGraph cfg) {
+        this.cfg = cfg;
         this.LVtab = initTab(new HashMap<>(), cfg);
         this.LVtab = remplirLVliste(cfg, this.LVtab);
     }
@@ -178,8 +181,10 @@ public class CalculLV {
                 res.add(mot[i + 1]);
             }
         }
-        // CALL ne tue aucun registre explicitement
-        // RET ne tue rien non plus
+        else if (opcode.equals("CALL")) {
+            // La fonction appelée écrit sa valeur de retour
+            res.add(cfg.getRetour(mot[i + 1]));
+        }
 
         return res;
     }
@@ -235,8 +240,12 @@ public class CalculLV {
                 res.add(mot[i + 1]);
             }
         }
-        // CALL : on ne marque rien comme "gen" ici car c'est géré dans l'allocation
-        // RET : potentiellement utilise un registre de retour, mais dépend de la convention
+        else if (opcode.equals("CALL")) {
+            res.addAll(cfg.getParams(mot[i + 1]));
+        }
+        else if (opcode.equals("RET") && i + 1 < mot.length) {
+            res.add(cfg.getRetour(mot[i + 1]));
+        }
 
         return res;
     }

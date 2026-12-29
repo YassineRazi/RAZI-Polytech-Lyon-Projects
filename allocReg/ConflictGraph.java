@@ -55,7 +55,8 @@ public class ConflictGraph extends UnorientedGraph<String> {
         // Pour chaque instruction, ajouter les arêtes de conflit
         for (String instruction : instructions) {
             HashSet<String> tuees = calculLV.kill(instruction);
-            HashSet<String> vivantes = calculLV.getLVexit(instruction);
+            // Copie : on ne modifie pas les ensembles LV
+            HashSet<String> vivantes = new HashSet<>(calculLV.getLVexit(instruction));
 
             // Retirer les variables en mémoire et réservées
             tuees.removeAll(varsEnMemoire);

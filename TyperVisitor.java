@@ -43,6 +43,10 @@ public class TyperVisitor extends AbstractParseTreeVisitor<Type> implements gram
 
     private Map<UnknownType,Type> types = new HashMap<UnknownType,Type>();
     private Map<String, Type> symbolTable = new HashMap<>();
+    /** Type de la variable affichée par chaque print, mémorisé car les portées sont restaurées. */
+    private final Map<grammarTCLParser.PrintContext, Type> typesAffiches = new HashMap<>();
+    /** Type de retour attendu dans la fonction en cours de visite. */
+    private Type retourAttendu;
 
     /**
      * Unifie deux types sous les substitutions courantes et enrichit l’ensemble d’équations.
@@ -329,6 +333,7 @@ public class TyperVisitor extends AbstractParseTreeVisitor<Type> implements gram
         if (t instanceof PrimitiveType && ((PrimitiveType)t).getType() == Type.Base.VOID) {
             throw new SemanticError(ctx, "Impossible d'afficher du VOID.");
         }
+        typesAffiches.put(ctx, t);
         return new PrimitiveType(Type.Base.VOID);
     }
 
@@ -495,6 +500,7 @@ public class TyperVisitor extends AbstractParseTreeVisitor<Type> implements gram
         symbolTable.putAll(tempArgs);
 
         // Visite du corps et récupération du type réel retourné
+        retourAttendu = returnType;
         Type bodyReturnType = visit(ctx.core_fct());
 
         solve(bodyReturnType, returnType, ctx);
@@ -528,7 +534,9 @@ public class TyperVisitor extends AbstractParseTreeVisitor<Type> implements gram
      */
     @Override
     public Type visitReturn(grammarTCLParser.ReturnContext ctx) {
-        return visit(ctx.expr());
+        Type t = visit(ctx.expr());
+        solve(t, retourAttendu, ctx);
+        return t;
     }
 
     /**
@@ -581,6 +589,7 @@ public class TyperVisitor extends AbstractParseTreeVisitor<Type> implements gram
             visit(ctx.decl_fct(i));
         }
 
+        retourAttendu = mainType.getReturnType();
         Type ret = visit(ctx.core_fct());
         // On passe 'ctx' au solveur, mais main n'a pas vraiment de ctx unique englobant,
         // on peut utiliser le core_fct si besoin, ou null si on est confiant.
@@ -631,17 +640,15 @@ public class TyperVisitor extends AbstractParseTreeVisitor<Type> implements gram
             return t;
         }
     }
+
     /**
-     * Retourne la table des symboles avec tous les types résolus.
+     * Retourne le type résolu de la variable affichée par chaque print.
      */
-    public Map<String, Type> getSymbolTable() {
-        Map<String, Type> resolvedTable = new HashMap<>();
-
-        for (Map.Entry<String, Type> entry : this.symbolTable.entrySet()) {
-            // On applique toutes les substitutions connues pour avoir le vrai type (INT/BOOL)
-            resolvedTable.put(entry.getKey(), entry.getValue().substituteAll(this.types));
+    public Map<grammarTCLParser.PrintContext, Type> getTypesAffiches() {
+        Map<grammarTCLParser.PrintContext, Type> res = new HashMap<>();
+        for (Map.Entry<grammarTCLParser.PrintContext, Type> e : typesAffiches.entrySet()) {
+            res.put(e.getKey(), e.getValue().substituteAll(this.types));
         }
-
-        return resolvedTable;
+        return res;
     }
 }

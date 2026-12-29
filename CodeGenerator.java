@@ -1,30 +1,53 @@
-import java.util.Dictionary;
-import java.util.Hashtable;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import Asm.*;
 import org.antlr.v4.runtime.tree.AbstractParseTreeVisitor;
 import Type.Type;
 import Type.ArrayType;
-import Type.UnknownType;
 
 public class CodeGenerator  extends AbstractParseTreeVisitor<Program> implements grammarTCLVisitor<Program> {
 
+    /** Nombre d'éléments par bloc de tableau (la case suivante pointe vers le bloc suivant). */
+    private static final int TAILLE_BLOC = 10;
+
+    /** Registres servant à passer les paramètres et la valeur de retour d'une fonction. */
+    private static class Fonction {
+        final List<Integer> params = new ArrayList<>();
+        int retour;
+    }
+
     private int nbRegister = 1;
     private int nbLabels = 3;
-    private int stackPointer = 0;
-    private Dictionary<String, Integer> varToReg = new Hashtable<>();
-    //  nomFormat=fctName-NbParam -> paramName
-    private Dictionary<String, String> paramToVar = new Hashtable<>();
-    private Map<String, Type> types;
-
+    private final Map<String, Integer> varToReg = new HashMap<>();
+    private final Map<String, Fonction> fonctions = new LinkedHashMap<>();
+    /** Fonction en cours de génération, null dans le main. */
+    private Fonction fonctionCourante = null;
+    private final Map<grammarTCLParser.PrintContext, Type> typesAffiches;
 
     /**
      * Constructeur
-     * @param types types de chaque variable du code source
+     * @param typesAffiches type de la variable affichée par chaque print
      */
-    public CodeGenerator(Map<String, Type> types) {
-        this.types = types;
+    public CodeGenerator(Map<grammarTCLParser.PrintContext, Type> typesAffiches) {
+        this.typesAffiches = typesAffiches;
+    }
+
+    /**
+     * Décrit les conventions d'appel pour l'allocateur de registres.
+     * Une ligne par fonction : "#FCT nom registreRetour registresParams..."
+     */
+    public String getEntete() {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, Fonction> e : fonctions.entrySet()) {
+            sb.append("#FCT ").append(e.getKey()).append(" R").append(e.getValue().retour);
+            for (int param : e.getValue().params) sb.append(" R").append(param);
+            sb.append("\n");
+        }
+        return sb.toString();
     }
 
     public int getNewRegister() {
@@ -70,31 +93,25 @@ public class CodeGenerator  extends AbstractParseTreeVisitor<Program> implements
 
         String ope = ctx.getChild(1).getText();
 
-        if(ope.equals(">")) {
-            p.addInstruction(new CondJump(CondJump.Op.JSUP, leftAddr, rightAddr, trueLabel));
-            p.addInstruction(new JumpCall(JumpCall.Op.JMP, falseLabel));
-        } else if(ope.equals("<")) {
-            p.addInstruction(new CondJump(CondJump.Op.JINF, leftAddr, rightAddr, trueLabel));
-            p.addInstruction(new JumpCall(JumpCall.Op.JMP, falseLabel));
-        } else if(ope.equals(">=")) {
-            int newReg = getNewRegister();
-            p.addInstruction(new UALi(UALi.Op.SUB, newReg, leftAddr, 1));
-            p.addInstruction(new CondJump(CondJump.Op.JSUP, newReg, rightAddr, trueLabel));
-            p.addInstruction(new JumpCall(JumpCall.Op.JMP, falseLabel));
-        } else {
-            // Cas ope == '<='
-            int newReg = getNewRegister();
-            p.addInstruction(new UALi(UALi.Op.ADD, newReg, leftAddr, 1));
-            p.addInstruction(new CondJump(CondJump.Op.JSUP, newReg, rightAddr, trueLabel));
-            p.addInstruction(new JumpCall(JumpCall.Op.JMP, falseLabel));
+        CondJump.Op saut;
+        switch (ope) {
+            case ">":  saut = CondJump.Op.JSUP; break;
+            case "<":  saut = CondJump.Op.JINF; break;
+            case ">=": saut = CondJump.Op.JSEQ; break;
+            default:   saut = CondJump.Op.JIEQ; break;
         }
+        p.addInstruction(new CondJump(saut, leftAddr, rightAddr, trueLabel));
+        p.addInstruction(new JumpCall(JumpCall.Op.JMP, falseLabel));
+
+        // Les deux blocs écrivent dans le même registre résultat
+        int res = getNewRegister();
 
         // Bloc qui renvoie 1
-        p.addInstruction(new UALi(trueLabel, UALi.Op.ADD, getNewRegister(), 0, 1));
+        p.addInstruction(new UALi(trueLabel, UALi.Op.ADD, res, 0, 1));
         p.addInstruction(new JumpCall(JumpCall.Op.JMP, endLabel));
 
         // Bloc qui renvoie 0
-        p.addInstruction(new UAL(falseLabel, UAL.Op.XOR, getNewRegister(), 0, 0));
+        p.addInstruction(new UAL(falseLabel, UAL.Op.XOR, res, 0, 0));
         p.addInstruction(new JumpCall(JumpCall.Op.JMP, endLabel));
 
         p.addInstruction(getLabelInstruction(endLabel));
@@ -110,7 +127,7 @@ public class CodeGenerator  extends AbstractParseTreeVisitor<Program> implements
         Program p = new Program();
         p.addInstructions(pLeft);
         p.addInstructions(pRight);
-        p.addInstruction(new UALi(UALi.Op.OR, getNewRegister(), leftAddr, rightAddr));
+        p.addInstruction(new UAL(UAL.Op.OR, getNewRegister(), leftAddr, rightAddr));
         return p;
     }
 
@@ -132,54 +149,73 @@ public class CodeGenerator  extends AbstractParseTreeVisitor<Program> implements
         return p;
     }
 
+    // --- TABLEAUX ---
+    // Un tableau est l'adresse de : [taille][10 cases][adresse du bloc suivant, 0 si aucun]
+    // Les blocs suivants ont la forme : [10 cases][adresse du bloc suivant]
+    // La case mémoire 0 contient la prochaine adresse libre du tas.
+
+    /** Réserve nbCases cases sur le tas, mises à 0, et met leur adresse dans dest. */
+    private void allouer(Program p, int dest, int nbCases) {
+        p.addInstruction(new Mem(Mem.Op.LD, dest, 0));
+        int curseur = getNewRegister();
+        p.addInstruction(new UALi(UALi.Op.ADD, curseur, dest, 0));
+        for (int i = 0; i < nbCases; i++) {
+            p.addInstruction(new Mem(Mem.Op.ST, 0, curseur));
+            p.addInstruction(new UALi(UALi.Op.ADD, curseur, curseur, 1));
+        }
+        p.addInstruction(new Mem(Mem.Op.ST, curseur, 0));
+    }
+
+    /** Alloue un tableau vide (taille + premier bloc). */
+    private void allouerTableau(Program p, int dest) {
+        allouer(p, dest, 1 + TAILLE_BLOC + 1);
+    }
+
+    /**
+     * Avance de bloc en bloc jusqu'à celui qui contient l'indice.
+     * En sortie, bloc + indice est l'adresse de la case.
+     * @param creer true pour créer les blocs manquants (écriture)
+     */
+    private void chercherBloc(Program p, int bloc, int indice, boolean creer) {
+        String debut = getNewLabel();
+        String fin = getNewLabel();
+        int tailleBloc = getNewRegister();
+        p.addInstruction(new UALi(UALi.Op.ADD, tailleBloc, 0, TAILLE_BLOC));
+        p.addInstruction(getLabelInstruction(debut));
+        p.addInstruction(new CondJump(CondJump.Op.JINF, indice, tailleBloc, fin));
+
+        int lien = getNewRegister();
+        int suivant = getNewRegister();
+        p.addInstruction(new UALi(UALi.Op.ADD, lien, bloc, TAILLE_BLOC));
+        p.addInstruction(new Mem(Mem.Op.LD, suivant, lien));
+        if (creer) {
+            String existe = getNewLabel();
+            p.addInstruction(new CondJump(CondJump.Op.JNEQ, suivant, 0, existe));
+            allouer(p, suivant, TAILLE_BLOC + 1);
+            p.addInstruction(new Mem(Mem.Op.ST, suivant, lien));
+            p.addInstruction(getLabelInstruction(existe));
+        }
+        p.addInstruction(new UALi(UALi.Op.ADD, bloc, suivant, 0));
+        p.addInstruction(new UALi(UALi.Op.SUB, indice, indice, TAILLE_BLOC));
+        p.addInstruction(new JumpCall(JumpCall.Op.JMP, debut));
+        p.addInstruction(getLabelInstruction(fin));
+    }
+
     @Override
     public Program visitTab_access(grammarTCLParser.Tab_accessContext ctx) {
         Program p = new Program();
+        p.addInstructions(visit(ctx.expr(0)));
+        int tableau = this.nbRegister;
+        p.addInstructions(visit(ctx.expr(1)));
+        int indice = this.nbRegister;
 
-        Program pVar = visit(ctx.getChild(0));
-        int addrTaille = this.nbRegister;
+        int bloc = getNewRegister();
+        p.addInstruction(new UALi(UALi.Op.ADD, bloc, tableau, 1));
+        chercherBloc(p, bloc, indice, false);
 
-        Program pInd = visit(ctx.getChild(2));
-        int addrInd = this.nbRegister;
-
-        p.addInstructions(pVar);
-        p.addInstructions(pInd);
-
-        int addrPntr = getNewRegister();
-        p.addInstruction(new UALi(UALi.Op.ADD, addrPntr, addrTaille, 0));
-        // On saute la case de la taille du tab
-        p.addInstruction(new UALi(UALi.Op.ADD, addrPntr, addrPntr, 1));
-
-        // Cte = à 10
-        int addrVal10 = getNewRegister();
-        p.addInstruction(new UALi(UALi.Op.ADD, addrVal10, 0, 10));
-
-        String debLoopLabel = getNewLabel();
-        String finLoopLabel = getNewLabel();
-
-        // Boucle pour mettre l'indice à une val <10
-        // Concrétement on cherche le chunk où elle se trouve
-        p.addInstruction(getLabelInstruction(debLoopLabel));
-
-        p.addInstruction(new CondJump(CondJump.Op.JINF, addrInd, addrVal10, finLoopLabel));
-
-        // ===== LOOP =====
-        p.addInstruction(new UALi(UALi.Op.SUB, addrInd, addrInd, 10));
-        // On change de chunk pour accéder au suivant
-        int addrNextChunk = getNewRegister();
-        p.addInstruction(new UALi(UALi.Op.ADD, addrNextChunk, addrPntr, 10));
-        p.addInstruction(new Mem(Mem.Op.LD, addrPntr, addrNextChunk));
-        p.addInstruction(new JumpCall(JumpCall.Op.JMP, debLoopLabel));
-        // ================
-
-        p.addInstruction(getLabelInstruction(finLoopLabel));
-
-        // On y stock l'adresse dans la variable dans la pile
-        p.addInstruction(new UAL(UAL.Op.ADD, addrPntr, addrPntr, addrInd));
-
-        // On la renvoie dans un nouveau registre
-        p.addInstruction(new Mem(Mem.Op.LD, getNewRegister(), addrPntr));
-
+        int adresse = getNewRegister();
+        p.addInstruction(new UAL(UAL.Op.ADD, adresse, bloc, indice));
+        p.addInstruction(new Mem(Mem.Op.LD, getNewRegister(), adresse));
         return p;
     }
 
@@ -190,24 +226,24 @@ public class CodeGenerator  extends AbstractParseTreeVisitor<Program> implements
 
     @Override
     public Program visitCall(grammarTCLParser.CallContext ctx) {
-        String fctName = ctx.getChild(0).getText();
+        String nom = ctx.VAR().getText();
+        Fonction f = fonctions.get(nom);
         Program p = new Program();
 
-        int nbParam = 0;
-        for(int i=2; i<ctx.getChildCount()-1; i+=2) {
-            // On stock la var de chaque param dans le reg alloué lors de la decl
-            Program pParam = visit(ctx.getChild(i));
-            int addrParam = this.nbRegister;
-            p.addInstructions(pParam);
-            p.addInstruction(new UALi(UALi.Op.ADD, varToReg.get(paramToVar.get(fctName+"-"+nbParam)), addrParam, 0));
-            nbParam++;
+        // Tous les arguments sont évalués avant de remplir les registres de paramètres,
+        // sinon un appel imbriqué f(1, f(2, 3)) les écraserait
+        List<Integer> args = new ArrayList<>();
+        for (grammarTCLParser.ExprContext expr : ctx.expr()) {
+            p.addInstructions(visit(expr));
+            args.add(this.nbRegister);
         }
+        for (int i = 0; i < args.size(); i++) {
+            p.addInstruction(new UALi(UALi.Op.ADD, f.params.get(i), args.get(i), 0));
+        }
+        p.addInstruction(new JumpCall(JumpCall.Op.CALL, nom));
 
-        p.addInstruction(new JumpCall(JumpCall.Op.CALL, fctName));
-
-        // On ajoute la valeur de retour dans un nouveau reg
-        p.addInstruction(new UALi(UALi.Op.ADD, getNewRegister(), varToReg.get(fctName+"-ret"), 0));
-
+        // On copie la valeur de retour dans un nouveau registre
+        p.addInstruction(new UALi(UALi.Op.ADD, getNewRegister(), f.retour, 0));
         return p;
     }
 
@@ -293,12 +329,15 @@ public class CodeGenerator  extends AbstractParseTreeVisitor<Program> implements
             p.addInstruction(new JumpCall(JumpCall.Op.JMP, falseLabel));
         }
 
+        // Les deux blocs écrivent dans le même registre résultat
+        int res = getNewRegister();
+
         // Bloc qui renvoie 1
-        p.addInstruction(new UALi(trueLabel, UALi.Op.ADD, getNewRegister(), 0, 1));
+        p.addInstruction(new UALi(trueLabel, UALi.Op.ADD, res, 0, 1));
         p.addInstruction(new JumpCall(JumpCall.Op.JMP, endLabel));
 
         // Bloc qui renvoie 0
-        p.addInstruction(new UAL(falseLabel, UAL.Op.XOR, getNewRegister(), 0, 0));
+        p.addInstruction(new UAL(falseLabel, UAL.Op.XOR, res, 0, 0));
         p.addInstruction(new JumpCall(JumpCall.Op.JMP, endLabel));
 
         p.addInstruction(getLabelInstruction(endLabel));
@@ -308,59 +347,35 @@ public class CodeGenerator  extends AbstractParseTreeVisitor<Program> implements
     @Override
     public Program visitTab_initialization(grammarTCLParser.Tab_initializationContext ctx) {
         Program p = new Program();
+        int nbElt = ctx.expr().size();
 
-        int nbElt = (ctx.getChildCount()-1)/2;
+        int tableau = getNewRegister();
+        allouerTableau(p, tableau);
+        int taille = getNewRegister();
+        p.addInstruction(new UALi(UALi.Op.ADD, taille, 0, nbElt));
+        p.addInstruction(new Mem(Mem.Op.ST, taille, tableau));
 
-        int addrTaille = getNewRegister();
-        int pntrTab = stackPointer;
-
-        p.addInstruction(new UALi(UALi.Op.ADD, addrTaille, 0, nbElt));
-
-        int addrNewSP = getNewRegister();
-        p.addInstruction(new UALi(UALi.Op.ADD, addrNewSP, 0, stackPointer++));
-        p.addInstruction(new Mem(Mem.Op.ST, addrTaille, addrNewSP));
-
-        // On ajoute les valeurs du tableau par chunk
-        int nbEltLeft = nbElt;
-        int nextElt = 1;
-        while(nbEltLeft > 0) {
-            for(int i=0; i<10; i++) {
-                if(nbEltLeft>0) {
-                    Program pElt = visit(ctx.getChild(nextElt));
-                    int addrElt = this.nbRegister;
-                    p.addInstructions(pElt);
-
-                    // On met la valeur dans la pile
-                    int addrNewSP2 = getNewRegister();
-                    p.addInstruction(new UALi(UALi.Op.ADD, addrNewSP2, 0, stackPointer++));
-                    p.addInstruction(new Mem(Mem.Op.ST, addrElt, addrNewSP2));
-
-                    nbEltLeft--;
-                    // Par deux car y'a la virgule
-                    nextElt += 2;
-                }
+        int bloc = getNewRegister();
+        p.addInstruction(new UALi(UALi.Op.ADD, bloc, tableau, 1));
+        for (int i = 0; i < nbElt; i++) {
+            if (i > 0 && i % TAILLE_BLOC == 0) {
+                // Bloc plein : on en chaîne un nouveau
+                int nouveau = getNewRegister();
+                allouer(p, nouveau, TAILLE_BLOC + 1);
+                int lien = getNewRegister();
+                p.addInstruction(new UALi(UALi.Op.ADD, lien, bloc, TAILLE_BLOC));
+                p.addInstruction(new Mem(Mem.Op.ST, nouveau, lien));
+                p.addInstruction(new UALi(UALi.Op.ADD, bloc, nouveau, 0));
             }
-
-            // On ajoute au bout du chunk l'adresse du prochain
-            int addrPntrVersNextChunk = getNewRegister();
-            p.addInstruction(new UALi(UALi.Op.ADD, addrPntrVersNextChunk, 0, stackPointer++));
-
-            int addrTeteNextChunk = getNewRegister();
-            if(nbEltLeft > 0) {
-                p.addInstruction(new UALi(UALi.Op.ADD, addrTeteNextChunk, addrPntrVersNextChunk, 1));
-            } else {
-                // Pour signifier que c'est le dernier chunk
-                p.addInstruction(new UALi(UALi.Op.ADD, addrTeteNextChunk, 0, -1));
-            }
-
-            p.addInstruction(new Mem(Mem.Op.ST, addrTeteNextChunk, addrPntrVersNextChunk));
-
-
+            p.addInstructions(visit(ctx.expr(i)));
+            int valeur = this.nbRegister;
+            int adresse = getNewRegister();
+            p.addInstruction(new UALi(UALi.Op.ADD, adresse, bloc, i % TAILLE_BLOC));
+            p.addInstruction(new Mem(Mem.Op.ST, valeur, adresse));
         }
 
-        // On renvoie l'adresse du premier elt du tableau
-        p.addInstruction(new UALi(UALi.Op.ADD, getNewRegister(), 0, pntrTab));
-
+        // Le résultat de l'expression est le dernier registre créé
+        p.addInstruction(new UALi(UALi.Op.ADD, getNewRegister(), tableau, 0));
         return p;
     }
 
@@ -385,13 +400,13 @@ public class CodeGenerator  extends AbstractParseTreeVisitor<Program> implements
 
     @Override
     public Program visitBase_type(grammarTCLParser.Base_typeContext ctx) {
-        // TODO Auto-generated method stub
+        // Un type ne produit pas de code
         return new Program();
     }
 
     @Override
     public Program visitTab_type(grammarTCLParser.Tab_typeContext ctx) {
-        // TODO Auto-generated method stub
+        // Un type ne produit pas de code
         return new Program();
     }
 
@@ -399,267 +414,147 @@ public class CodeGenerator  extends AbstractParseTreeVisitor<Program> implements
     public Program visitDeclaration(grammarTCLParser.DeclarationContext ctx) {
         Program p = new Program();
         int varReg = getNewRegister();
-        varToReg.put(ctx.getChild(1).getText(), varReg);
 
-        if(ctx.getChildCount() > 3) {
-            // Si on assigne une valeur à la variable
-            Program pCtx = visit(ctx.getChild(3));
-            int resAddr = this.nbRegister;
-            p.addInstructions(pCtx);
-            p.addInstruction(new UALi(UALi.Op.ADD, varReg, resAddr, 0));
+        if (ctx.expr() != null) {
+            p.addInstructions(visit(ctx.expr()));
+            p.addInstruction(new UALi(UALi.Op.ADD, varReg, this.nbRegister, 0));
+        } else if (ctx.type() instanceof grammarTCLParser.Tab_typeContext) {
+            allouerTableau(p, varReg);
+        } else {
+            // Sans valeur initiale, une variable vaut 0 (ou false)
+            p.addInstruction(new UALi(UALi.Op.ADD, varReg, 0, 0));
         }
 
+        varToReg.put(ctx.VAR().getText(), varReg);
         return p;
     }
 
     @Override
     public Program visitPrint(grammarTCLParser.PrintContext ctx) {
         Program p = new Program();
-        String varName = ctx.getChild(2).getText();
-        int regVar = varToReg.get(varName);
-
-        if(types.get(varName) instanceof ArrayType) {
-            // La variable a affiché est un tableau
-            p.addInstructions(printArray(regVar));
-        } else {
-            // La bariable n'est pas un tableau
-            p.addInstruction(new Asm.IO(Asm.IO.Op.PRINT, regVar));
-        }
-
+        afficher(p, varToReg.get(ctx.VAR().getText()), typesAffiches.get(ctx));
         return p;
     }
 
-    // Fonction récursive pour afficher les tableaux
-    private Program printArray(int addrArray) {
-        Program p = new Program();
+    private void afficherCaractere(Program p, char c) {
+        int reg = getNewRegister();
+        p.addInstruction(new UALi(UALi.Op.ADD, reg, 0, (int) c));
+        p.addInstruction(new Asm.IO(Asm.IO.Op.OUT, reg));
+    }
 
-        // Lire la taille du chunk
-        int addrSize = getNewRegister();
-        p.addInstruction(new Mem(Mem.Op.LD, addrSize, addrArray));
-        p.addInstruction(new UALi(UALi.Op.ADD, addrArray, addrArray, 1));
+    /**
+     * Affiche une valeur, ou récursivement un tableau : [1, 2, 3].
+     * Un '|' remplace la virgule au changement de bloc.
+     */
+    private void afficher(Program p, int valeur, Type type) {
+        if (!(type instanceof ArrayType)) {
+            p.addInstruction(new Asm.IO(Asm.IO.Op.PRINT, valeur));
+            return;
+        }
 
-        int addrIndex = getNewRegister();
-        p.addInstruction(new UALi(UALi.Op.ADD, addrIndex, 0, 0));
+        String debut = getNewLabel();
+        String virgule = getNewLabel();
+        String element = getNewLabel();
+        String fin = getNewLabel();
 
-        String labelDebLoop = getNewLabel();
-        String labelEndLoop = getNewLabel();
+        int taille = getNewRegister();
+        int bloc = getNewRegister();
+        int affiches = getNewRegister();
+        int position = getNewRegister();
+        int tailleBloc = getNewRegister();
 
-        // Afficher [
-        int regBracket = getNewRegister();
-        p.addInstruction(new UALi(UALi.Op.ADD, regBracket, 0, (int)'['));
-        p.addInstruction(new Asm.IO(Asm.IO.Op.OUT, regBracket));
+        afficherCaractere(p, '[');
+        // Une ligne non initialisée d'un tableau 2D vaut 0 : on l'affiche comme vide
+        p.addInstruction(new CondJump(CondJump.Op.JEQU, valeur, 0, fin));
+        p.addInstruction(new Mem(Mem.Op.LD, taille, valeur));
+        p.addInstruction(new UALi(UALi.Op.ADD, bloc, valeur, 1));
+        p.addInstruction(new UALi(UALi.Op.ADD, affiches, 0, 0));
+        p.addInstruction(new UALi(UALi.Op.ADD, position, 0, 0));
+        p.addInstruction(new UALi(UALi.Op.ADD, tailleBloc, 0, TAILLE_BLOC));
 
-        p.addInstruction(getLabelInstruction(labelDebLoop));
+        p.addInstruction(getLabelInstruction(debut));
+        p.addInstruction(new CondJump(CondJump.Op.JSEQ, affiches, taille, fin));
+        p.addInstruction(new CondJump(CondJump.Op.JEQU, affiches, 0, element));
+        p.addInstruction(new CondJump(CondJump.Op.JNEQ, position, tailleBloc, virgule));
 
-        // Fin si index >= taille
-        p.addInstruction(new CondJump(CondJump.Op.JSUP, addrIndex, addrSize, labelEndLoop));
+        // Changement de bloc
+        afficherCaractere(p, '|');
+        int lien = getNewRegister();
+        p.addInstruction(new UALi(UALi.Op.ADD, lien, bloc, TAILLE_BLOC));
+        p.addInstruction(new Mem(Mem.Op.LD, bloc, lien));
+        p.addInstruction(new UALi(UALi.Op.ADD, position, 0, 0));
+        p.addInstruction(new JumpCall(JumpCall.Op.JMP, element));
 
-        // Calcul adresse de l'élément
-        int addrElem = getNewRegister();
-        p.addInstruction(new UAL(UAL.Op.ADD, addrElem, addrArray, addrIndex));
+        p.addInstruction(getLabelInstruction(virgule));
+        afficherCaractere(p, ',');
+        afficherCaractere(p, ' ');
 
-        // Lire la valeur
-        int addrValue = getNewRegister();
-        p.addInstruction(new Mem(Mem.Op.LD, addrValue, addrElem));
-        p.addInstruction(new Asm.IO(Asm.IO.Op.PRINT, addrValue));
+        p.addInstruction(getLabelInstruction(element));
+        int adresse = getNewRegister();
+        int contenu = getNewRegister();
+        p.addInstruction(new UAL(UAL.Op.ADD, adresse, bloc, position));
+        p.addInstruction(new Mem(Mem.Op.LD, contenu, adresse));
+        afficher(p, contenu, ((ArrayType) type).getTabType());
+        p.addInstruction(new UALi(UALi.Op.ADD, affiches, affiches, 1));
+        p.addInstruction(new UALi(UALi.Op.ADD, position, position, 1));
+        p.addInstruction(new JumpCall(JumpCall.Op.JMP, debut));
 
-        // Virgule sauf dernier élément
-        int addrNextElt = getNewRegister();
-        p.addInstruction(new UALi(UALi.Op.ADD, addrNextElt, addrIndex, 1));
-        p.addInstruction(new CondJump(CondJump.Op.JEQU, addrNextElt, addrSize, labelEndLoop));
-
-        int regComma = getNewRegister();
-        p.addInstruction(new UALi(UALi.Op.ADD, regComma, 0, (int)','));
-        p.addInstruction(new Asm.IO(Asm.IO.Op.OUT, regComma));
-        int regSpace = getNewRegister();
-        p.addInstruction(new UALi(UALi.Op.ADD, regSpace, 0, (int)' '));
-        p.addInstruction(new Asm.IO(Asm.IO.Op.OUT, regSpace));
-
-        // incrémenter index et boucle
-        p.addInstruction(new UALi(UALi.Op.ADD, addrIndex, addrIndex, 1));
-
-        int addrVal10 = getNewRegister();
-        p.addInstruction(new UALi(UALi.Op.ADD, addrVal10, 0, 10));
-        p.addInstruction(new CondJump(CondJump.Op.JNEQ, addrIndex, addrVal10, labelDebLoop));
-
-        int regSep = getNewRegister();
-        p.addInstruction(new UALi(UALi.Op.ADD, regSep, 0, (int)'|'));
-        p.addInstruction(new Asm.IO(Asm.IO.Op.OUT, regSep));
-
-        // Changement de chunk
-        int addrLastElem = getNewRegister();
-        // Charger l'adresse de la dernière case du chunk actuel
-        p.addInstruction(new UALi(UALi.Op.ADD, addrLastElem, addrArray, addrSize)); // addrArray + taille du chunk
-        int addrNextChunk = getNewRegister();
-        // Charger l'adresse du prochain chunk
-        p.addInstruction(new Mem(Mem.Op.LD, addrNextChunk, addrLastElem));
-        // Remplacer addrArray par le nouveau chunk
-        p.addInstruction(new UAL(UAL.Op.ADD, addrArray, addrNextChunk, 0));
-        // Réinitialiser index
-        p.addInstruction(new UAL(UAL.Op.XOR, addrIndex, addrIndex, addrIndex));
-        // Décrémenter taille restante du chunk
-        p.addInstruction(new UALi(UALi.Op.SUB, addrSize, addrSize, 10));
-        // Reboucler
-        p.addInstruction(new JumpCall(JumpCall.Op.JMP, labelDebLoop));
-
-        p.addInstruction(getLabelInstruction(labelEndLoop));
-
-        // Afficher ]
-        int regBracketEnd = getNewRegister();
-        p.addInstruction(new UALi(UALi.Op.ADD, regBracketEnd, 0, (int)']'));
-        p.addInstruction(new Asm.IO(Asm.IO.Op.OUT, regBracketEnd));
-        return p;
+        p.addInstruction(getLabelInstruction(fin));
+        afficherCaractere(p, ']');
     }
 
     @Override
     public Program visitAssignment(grammarTCLParser.AssignmentContext ctx) {
         Program p = new Program();
+        int varReg = varToReg.get(ctx.VAR().getText());
+        int nbIndices = ctx.expr().size() - 1;
 
-        int varReg = varToReg.get(ctx.getChild(0).getText());
+        // La valeur est toujours la dernière expression
+        p.addInstructions(visit(ctx.expr(nbIndices)));
+        int valeur = this.nbRegister;
 
-        if(ctx.getChildCount() <= 4) {
-            // Variable classique (pas un tableau)
-            Program pCtx = visit(ctx.getChild(2));
-            int addr = this.nbRegister;
-            p.addInstructions(pCtx);
-            p.addInstruction(new UALi(UALi.Op.ADD, varReg, addr, 0));
-        } else {
-            // Variable tableau
-            // Cte = à 10
-            int addrVal10 = getNewRegister();
-            p.addInstruction(new UALi(UALi.Op.ADD, addrVal10, 0, 10));
-
-            // On stock l'addr pour pouvoir l'utiliser et la décaler plus tard
-            int addrPntr = getNewRegister();
-            p.addInstruction(new UAL(UAL.Op.ADD, addrPntr, varReg, 0));
-
-            // Pour chaque dimension du tableau on récupère l'adresse du ss-tabl
-            for(int i=2; i<ctx.getChildCount()-4 ; i+=3) {
-
-                Program pInd = visit(ctx.getChild(i));
-                int addrInd = this.nbRegister;
-                p.addInstructions(pInd);
-
-                int addrTaille = getNewRegister();
-                p.addInstruction(new Mem(Mem.Op.LD, addrTaille, addrPntr));
-
-                // On aggrandit la taille si besoin
-                String labelSizeOk = getNewLabel();
-                p.addInstruction(new CondJump(CondJump.Op.JINF, addrInd, addrTaille, labelSizeOk));
-
-                int addrNewTaille = getNewRegister();
-                p.addInstruction(new UALi(UALi.Op.ADD, addrNewTaille, addrInd, 1));
-
-                // chunksExistants = (size + 9) / 10
-                int addrChunksExist = getNewRegister();
-                p.addInstruction(new UALi(UALi.Op.ADD, addrChunksExist, addrTaille, 9));
-                p.addInstruction(new UAL(UAL.Op.DIV, addrChunksExist, addrChunksExist, addrVal10));
-
-                // chunksVoulus = (newSize + 9) / 10
-                int addrChunksVoulus = getNewRegister();
-                p.addInstruction(new UALi(UALi.Op.ADD, addrChunksVoulus, addrNewTaille, 9));
-                p.addInstruction(new UAL(UAL.Op.DIV, addrChunksVoulus, addrChunksVoulus, addrVal10));
-
-                // chunksACreer = chunksVoulus - chunksExistants
-                int addrChunksACreer = getNewRegister();
-                p.addInstruction(new UAL(UAL.Op.SUB, addrChunksACreer, addrChunksVoulus, addrChunksExist));
-
-                int addrCurrChunk = getNewRegister();
-                p.addInstruction(new UAL(UAL.Op.ADD, addrCurrChunk, addrPntr, 0));
-                p.addInstruction(new UALi(UALi.Op.ADD, addrCurrChunk, addrCurrChunk, 1));
-
-                // Init bouble for
-                int addrILoop = getNewRegister();
-                p.addInstruction(new UALi(UALi.Op.ADD, addrILoop, 0, 0));
-                String labelDebForLoop = getNewLabel();
-                String labelCorpForLoop = getNewLabel();
-                String labelFinForLoop = getNewLabel();
-                p.addInstruction(getLabelInstruction(labelDebForLoop));
-
-                // Vérif ind
-                p.addInstruction(new CondJump(CondJump.Op.JINF, addrILoop, addrChunksExist, labelCorpForLoop));
-                p.addInstruction(new JumpCall(JumpCall.Op.JMP, labelFinForLoop));
-
-                // Corp boucle
-                p.addInstruction(getLabelInstruction(labelCorpForLoop));
-                int tmp = getNewRegister();
-                p.addInstruction(new UALi(UALi.Op.ADD, tmp, addrCurrChunk, 10));
-                p.addInstruction(new Mem(Mem.Op.LD, addrCurrChunk, tmp));
-
-                // Fin de boucle
-                p.addInstruction(new UALi(UALi.Op.ADD, addrILoop, addrILoop, 1));
-                p.addInstruction(new JumpCall(JumpCall.Op.JMP, labelDebForLoop));
-                p.addInstruction(getLabelInstruction(labelFinForLoop));
-
-                String debLoopAlloc = getNewLabel();
-                String finLoopAlloc = getNewLabel();
-
-                p.addInstruction(getLabelInstruction(debLoopAlloc));
-                p.addInstruction(new CondJump(CondJump.Op.JEQU, addrChunksACreer, 0, finLoopAlloc));
-
-                // Création d'un chunk
-                int addrNewChunk = getNewRegister();
-                p.addInstruction(new UALi(UALi.Op.ADD, addrNewChunk, 0, stackPointer));
-
-                // Init des 10 cases à 0
-                for(int j=0; j<10; j++) {
-                    p.addInstruction(new Mem(Mem.Op.ST, 0, stackPointer++));
-                }
-
-                // Ptr vers le chunk suivant = 0
-                p.addInstruction(new Mem(Mem.Op.ST, 0, stackPointer++));
-
-                // Chaînage du nouveau chunk a l'ancien
-                int addrPtrNext = getNewRegister();
-                p.addInstruction(new UALi(UALi.Op.ADD, addrPtrNext, addrCurrChunk, 10));
-                p.addInstruction(new Mem(Mem.Op.ST, addrNewChunk, addrPtrNext));
-
-                p.addInstruction(new UAL(UAL.Op.ADD, addrCurrChunk, addrNewChunk, 0));
-                p.addInstruction(new UALi(UALi.Op.SUB, addrChunksACreer, addrChunksACreer, 1));
-                p.addInstruction(new JumpCall(JumpCall.Op.JMP, debLoopAlloc));
-
-                p.addInstruction(getLabelInstruction(finLoopAlloc));
-
-                // Mise à jour de la taille du tableau dans la prem addr
-                p.addInstruction(new Mem(Mem.Op.ST, addrNewTaille, addrPntr));
-                // Aggrandissement du tableau fini
-
-                p.addInstruction(getLabelInstruction(labelSizeOk));
-
-                // Décalage pour sauter la taille du tab
-                p.addInstruction(new UALi(UALi.Op.ADD, addrPntr, addrPntr, 1));
-
-                String debLoopLabel = getNewLabel();
-                String finLoopLabel = getNewLabel();
-
-                // Boucle pour mettre l'indice à une val <10
-                // Concrétement on cherche le chunk où elle se trouve
-                p.addInstruction(getLabelInstruction(debLoopLabel));
-                p.addInstruction(new CondJump(CondJump.Op.JINF, addrInd, addrVal10, finLoopLabel));
-                p.addInstruction(new UALi(UALi.Op.SUB, addrInd, addrInd, 10));
-
-                int addrNextChunk = getNewRegister();
-                p.addInstruction(new UALi(UALi.Op.ADD, addrNextChunk, addrPntr, 10));
-
-                // On change de chunk pour accéder au suivant
-                p.addInstruction(new Mem(Mem.Op.LD, addrPntr, addrNextChunk));
-                p.addInstruction(new JumpCall(JumpCall.Op.JMP, debLoopLabel));
-
-                p.addInstruction(getLabelInstruction(finLoopLabel));
-
-                p.addInstruction(new UAL(UAL.Op.ADD, addrPntr, addrPntr, addrInd));
-
-
-            }
-
-            Program pVal = visit(ctx.getChild(ctx.getChildCount()-2));
-            int addrVal = this.nbRegister;
-            p.addInstructions(pVal);
-
-            // On la renvoie dans un nouveau registre
-            p.addInstruction(new Mem(Mem.Op.ST, addrVal, addrPntr));
+        if (nbIndices == 0) {
+            p.addInstruction(new UALi(UALi.Op.ADD, varReg, valeur, 0));
+            return p;
         }
 
+        int tableau = getNewRegister();
+        p.addInstruction(new UALi(UALi.Op.ADD, tableau, varReg, 0));
+        int adresse = 0;
+        for (int i = 0; i < nbIndices; i++) {
+            if (i > 0) {
+                // On descend dans le sous-tableau, créé s'il n'existe pas encore
+                String existe = getNewLabel();
+                int sousTableau = getNewRegister();
+                p.addInstruction(new Mem(Mem.Op.LD, sousTableau, adresse));
+                p.addInstruction(new CondJump(CondJump.Op.JNEQ, sousTableau, 0, existe));
+                allouerTableau(p, sousTableau);
+                p.addInstruction(new Mem(Mem.Op.ST, sousTableau, adresse));
+                p.addInstruction(getLabelInstruction(existe));
+                tableau = sousTableau;
+            }
+
+            p.addInstructions(visit(ctx.expr(i)));
+            int indice = this.nbRegister;
+
+            // Écrire après la fin agrandit le tableau
+            String tailleOk = getNewLabel();
+            int taille = getNewRegister();
+            p.addInstruction(new Mem(Mem.Op.LD, taille, tableau));
+            p.addInstruction(new CondJump(CondJump.Op.JINF, indice, taille, tailleOk));
+            int nouvelleTaille = getNewRegister();
+            p.addInstruction(new UALi(UALi.Op.ADD, nouvelleTaille, indice, 1));
+            p.addInstruction(new Mem(Mem.Op.ST, nouvelleTaille, tableau));
+            p.addInstruction(getLabelInstruction(tailleOk));
+
+            int bloc = getNewRegister();
+            p.addInstruction(new UALi(UALi.Op.ADD, bloc, tableau, 1));
+            chercherBloc(p, bloc, indice, true);
+            adresse = getNewRegister();
+            p.addInstruction(new UAL(UAL.Op.ADD, adresse, bloc, indice));
+        }
+
+        p.addInstruction(new Mem(Mem.Op.ST, valeur, adresse));
         return p;
     }
 
@@ -769,13 +664,15 @@ public class CodeGenerator  extends AbstractParseTreeVisitor<Program> implements
 
     @Override
     public Program visitReturn(grammarTCLParser.ReturnContext ctx) {
-        Program pCtx = visit(ctx.getChild(1));
-        int addr = this.nbRegister;
         Program p = new Program();
-        p.addInstructions(pCtx);
-        // On transmet la derniere valeur calculée
-        p.addInstruction(new UALi(UALi.Op.ADD, getNewRegister(), addr, 0));
-        p.addInstruction(new Ret());
+        p.addInstructions(visit(ctx.expr()));
+        if (fonctionCourante == null) {
+            // return dans le main : fin du programme
+            p.addInstruction(new Stop());
+        } else {
+            p.addInstruction(new UALi(UALi.Op.ADD, fonctionCourante.retour, this.nbRegister, 0));
+            p.addInstruction(new Ret());
+        }
         return p;
     }
 
@@ -797,29 +694,30 @@ public class CodeGenerator  extends AbstractParseTreeVisitor<Program> implements
     @Override
     public Program visitDecl_fct(grammarTCLParser.Decl_fctContext ctx) {
         Program p = new Program();
+        String nom = ctx.VAR(0).getText();
+        p.addInstruction(getLabelInstruction(nom));
 
-        // Ajout du label qui correspond au nom de la ftc
-        p.addInstruction(getLabelInstruction(ctx.getChild(1).getText()));
+        Fonction f = new Fonction();
+        f.retour = getNewRegister();
+        // Enregistrée avant le corps pour permettre la récursivité
+        fonctions.put(nom, f);
+        fonctionCourante = f;
 
-        // Ajout des params comme var
-        int nbParam = 0;
-        for(int i=4; i<ctx.getChildCount()-2; i+=3) {
-            // Encodage de la forme nom_fct+"-"+ind_param
-            // Pour ne pas écraser de potentiel variable hors de la fct
-            // Car un nom de var ne peut pas contenir '-'
-            varToReg.put(ctx.getChild(i).getText(), getNewRegister());
-            paramToVar.put(ctx.getChild(1).getText()+"-"+nbParam, ctx.getChild(i).getText());
-            nbParam++;
+        for (int i = 1; i < ctx.VAR().size(); i++) {
+            // Le paramètre est copié dans une variable locale : un appel récursif
+            // peut alors remplir le registre de paramètre sans perdre la valeur
+            int param = getNewRegister();
+            int local = getNewRegister();
+            f.params.add(param);
+            varToReg.put(ctx.VAR(i).getText(), local);
+            p.addInstruction(new UALi(UALi.Op.ADD, local, param, 0));
         }
 
-        Program pCorpFct = visit(ctx.getChild(ctx.getChildCount()-1));
-        p.addInstructions(pCorpFct);
-        // Stock le registre où est stockée la val de retour de la fct
-        int addrRet = this.nbRegister;
-        varToReg.put(ctx.getChild(1).getText()+"-ret", addrRet);
-
+        p.addInstructions(visit(ctx.core_fct()));
+        p.addInstruction(new UALi(UALi.Op.ADD, f.retour, this.nbRegister, 0));
         p.addInstruction(new Ret());
 
+        fonctionCourante = null;
         return p;
     }
 
@@ -838,6 +736,10 @@ public class CodeGenerator  extends AbstractParseTreeVisitor<Program> implements
         }
 
         p.addInstruction(getLabelInstruction(mainLabel));
+        // Initialisation du tas : la case 0 contient la première adresse libre
+        int tas = getNewRegister();
+        p.addInstruction(new UALi(UALi.Op.ADD, tas, 0, 1));
+        p.addInstruction(new Mem(Mem.Op.ST, tas, 0));
         Program pCorp = visit(ctx.getChild(ctx.getChildCount()-2));
         p.addInstructions(pCorp);
 

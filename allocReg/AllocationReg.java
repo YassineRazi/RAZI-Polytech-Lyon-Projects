@@ -7,11 +7,16 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.TreeSet;
 
 public class AllocationReg {
-    private static final int MAX_REGISTERS = 32;
+    // R0 vaut toujours 0, R29 est le pointeur de pile, R30 et R31 servent aux
+    // variables en mémoire : il reste R1 à R28 pour la coloration
+    private static final int MAX_REGISTERS = 28;
+    private static final int SP_REG = 29;
     private static final int TEMP_REG = 30;
     private static final int ADDR_REG = 31;
+    private static final int DEBUT_PILE = 60000;
 
     private String fileName;
     private ControlGraph cfg;
@@ -29,9 +34,7 @@ public class AllocationReg {
         this.emplacementsMemoire = new HashMap<>();
         this.reservedRegs = new HashSet<>();
 
-        reservedRegs.add("SP");
-        reservedRegs.add("R30");
-        reservedRegs.add("R31");
+        reservedRegs.add("R0");
 
         this.cfg = new ControlGraph(fileName);
         this.cfg.getGraph();
@@ -51,20 +54,16 @@ public class AllocationReg {
 
         this.AffecterReg = new HashMap<>();
         for (String variable : this.conflictGraph.getVertices()) {
-            this.AffecterReg.put(variable, this.conflictGraph.getColor(variable));
+            // Couleur 0 -> R1, couleur 1 -> R2...
+            this.AffecterReg.put(variable, this.conflictGraph.getColor(variable) + 1);
         }
-
-        for (String reg : reservedRegs) {
-            if (reg.equals("SP")) {
-                AffecterReg.put("SP", 29);
-            }
-        }
+        this.AffecterReg.put("R0", 0);
     }
 
     private void gererDepassementRegistres() {
         int iteration = 0;
 
-        while (nbColors > MAX_REGISTERS && iteration < 100) {
+        while (nbColors > MAX_REGISTERS) {
             iteration++;
 
             String varADeplacer = choisirVariableADeplacer();
@@ -90,7 +89,7 @@ public class AllocationReg {
             int offset = 0;
             for (String var : varsEnMemoire) {
                 emplacementsMemoire.put(var, offset);
-                offset += 4;
+                offset++;
             }
         } else {
             System.err.println("\nÉchec après " + iteration + " itérations");
@@ -102,7 +101,8 @@ public class AllocationReg {
         int conflitsMax = -1;
 
         for (String var : conflictGraph.getVertices()) {
-            if (varsEnMemoire.contains(var) || reservedRegs.contains(var)) {
+            // Les registres d'appel sont partagés entre deux fonctions, donc entre deux piles
+            if (varsEnMemoire.contains(var) || reservedRegs.contains(var) || cfg.estRegistreAppel(var)) {
                 continue;
             }
 
@@ -123,7 +123,7 @@ public class AllocationReg {
         return -1;
     }
 
-    public boolean is32Colorable() {
+    public boolean estColorable() {
         return this.nbColors <= MAX_REGISTERS;
     }
 
@@ -157,8 +157,8 @@ public class AllocationReg {
             System.out.println("  " + variable + " -> R" + reg);
         }
 
-        if (this.is32Colorable()) {
-            System.out.println("\nLe graphe est 32-colorable ! Allocation réussie.");
+        if (this.estColorable()) {
+            System.out.println("\nAllocation réussie.");
         } else {
             System.out.println("\nLe graphe nécessite " + this.nbColors + " couleurs.");
             System.out.println("  Allocation impossible même avec stockage mémoire.");
@@ -177,155 +177,107 @@ public class AllocationReg {
         return this.conflictGraph;
     }
 
-    public String reecriture() {
-        ArrayList<String> texte = cfg.getInstructions();
-        System.out.println("INSTRUCTIONS CFG :");
-        for (String s : texte) {
-            System.out.println("[" + s + "]");
-        }
-        StringBuilder reecriture = new StringBuilder();
-        ArrayList<String> vertices = this.conflictGraph.getVertices();
-
-        int spReg = AffecterReg.getOrDefault("SP", 29);
-
-        if (!varsEnMemoire.isEmpty()) {
-            reecriture.append("# Code avec variables en mémoire : ").append(varsEnMemoire.size()).append(" variable(s)\n");
-            reecriture.append("# Variables concernées : ").append(varsEnMemoire).append("\n\n");
-        }
-
-        for (String instruction : texte) {
-            String instructionTrim = instruction.trim();
-
-            if (instructionTrim.isEmpty() || instructionTrim.startsWith("#")) {
-                reecriture.append(instruction).append("\n");
-                continue;
-            }
-
-            String[] words = instructionTrim.split("\\s+");
-
-            int opIndex = words[0].endsWith(":") ? 1 : 0;
-            if (opIndex < words.length && words[opIndex].equals("CALL")) {
-                reecriture.append(genererSauvegardeCALL(instruction, spReg));
-                continue;
-            }
-
-            if (opIndex < words.length && words[opIndex].equals("RET")) {
-                reecriture.append(genererRestaurationRET(instruction));
-                continue;
-            }
-
-            HashSet<String> varsMemUtilisees = new HashSet<>();
-            for (String word : words) {
-                if (varsEnMemoire.contains(word) && !varsMemUtilisees.contains(word)) {
-                    varsMemUtilisees.add(word);
-                    int offset = emplacementsMemoire.get(word);
-                    reecriture.append("ADDi R").append(ADDR_REG).append(" R").append(spReg).append(" ").append(offset).append("\n");
-                    reecriture.append("LD R").append(TEMP_REG).append(" R").append(ADDR_REG).append("\n");
-                }
-            }
-
-            StringBuilder line = new StringBuilder();
-            for (int i = 0; i < words.length; i++) {
-                String word = words[i];
-
-                if (i > 0 && (words[i-1].equals("JMP") || words[i-1].equals("CALL"))) {
-                    line.append(word).append(" ");
-                } else if (word.endsWith(":")) {
-                    line.append(word).append(" ");
-                } else if (word.equals("SP")) {
-                    line.append("R").append(spReg).append(" ");
-                } else if (varsEnMemoire.contains(word)) {
-                    line.append("R").append(TEMP_REG).append(" ");
-                } else if (vertices.contains(word)) {
-                    int reg = getRegistre(word);
-                    if (reg != -1) {
-                        line.append("R").append(reg).append(" ");
-                    } else {
-                        line.append(word).append(" ");
-                    }
-                } else if (reservedRegs.contains(word) && !word.startsWith("R")) {
-                    int reg = getRegistre(word);
-                    if (reg != -1) {
-                        line.append("R").append(reg).append(" ");
-                    } else {
-                        line.append(word).append(" ");
-                    }
-                } else {
-                    line.append(word).append(" ");
-                }
-            }
-
-            reecriture.append(line.toString().trim()).append("\n");
-
-            HashSet<String> killed = calculLV.kill(instruction);
-            for (String var : killed) {
-                if (varsEnMemoire.contains(var)) {
-                    int offset = emplacementsMemoire.get(var);
-                    reecriture.append("ADDi R").append(ADDR_REG).append(" R").append(spReg).append(" ").append(offset).append("\n");
-                    reecriture.append("ST R").append(TEMP_REG).append(" R").append(ADDR_REG).append("\n");
-                }
-            }
-        }
-
-        return reecriture.toString();
+    /** Charge ou range une variable en mémoire : elle est à l'adresse SP + son emplacement. */
+    private String accesMemoire(String op, String var, int reg) {
+        return "ADDi R" + ADDR_REG + " R" + SP_REG + " " + emplacementsMemoire.get(var) + "\n"
+             + op + " R" + reg + " R" + ADDR_REG + "\n";
     }
 
-    private String genererSauvegardeCALL(String callInstruction, int spReg) {
+    /** Remplace les registres virtuels par les registres physiques. */
+    public String reecriture() {
         StringBuilder code = new StringBuilder();
+        code.append("ADDi R").append(SP_REG).append(" R0 ").append(DEBUT_PILE - varsEnMemoire.size()).append("\n");
+        code.insert(0, "XOR R0 R0 R0\n");
 
-        HashSet<String> vivantes = calculLV.getLVentry(callInstruction);
+        for (String instruction : cfg.getInstructions()) {
+            String[] mots = instruction.split("\\s+");
+            int op = mots[0].endsWith(":") ? 1 : 0;
 
-        ArrayList<Integer> regsToSave = new ArrayList<>();
+            if (mots[op].equals("CALL")) {
+                code.append(genererAppel(instruction, mots[op + 1]));
+                continue;
+            }
+            if (mots[op].equals("RET")) {
+                code.append("RET\n");
+                continue;
+            }
 
-        for (String var : vivantes) {
-            if (AffecterReg.containsKey(var)) {
-                int reg = AffecterReg.get(var);
-                if (reg >= 0 && reg <= 15 && !regsToSave.contains(reg)) {
-                    regsToSave.add(reg);
+            HashSet<String> ecrites = calculLV.kill(instruction);
+            StringBuilder avant = new StringBuilder();
+            StringBuilder ligne = new StringBuilder(mots[op]);
+            HashMap<String, Integer> charges = new HashMap<>();
+            for (int i = op + 1; i < mots.length; i++) {
+                String mot = mots[i];
+                boolean destination = i == op + 1 && !ecrites.isEmpty();
+                if (varsEnMemoire.contains(mot)) {
+                    if (destination) {
+                        ligne.append(" R").append(TEMP_REG);
+                        continue;
+                    }
+                    // Au plus deux opérandes lus : le premier dans R30, le second dans R31
+                    if (!charges.containsKey(mot)) {
+                        int reg = charges.isEmpty() ? TEMP_REG : ADDR_REG;
+                        avant.append(accesMemoire("LD", mot, reg));
+                        charges.put(mot, reg);
+                    }
+                    ligne.append(" R").append(charges.get(mot));
+                } else if (AffecterReg.containsKey(mot)) {
+                    ligne.append(" R").append(AffecterReg.get(mot));
+                } else {
+                    ligne.append(" ").append(mot);
+                }
+            }
+
+            // Le label doit précéder les chargements, sinon un saut les éviterait
+            if (op == 1) code.append(mots[0]).append(" ");
+            code.append(avant).append(ligne).append("\n");
+
+            for (String var : ecrites) {
+                if (varsEnMemoire.contains(var)) {
+                    code.append(accesMemoire("ST", var, TEMP_REG));
                 }
             }
         }
-
-        for (int reg : regsToSave) {
-            code.append("SUBi R").append(spReg).append(" R").append(spReg).append(" 4\n");
-            code.append("ST R").append(reg).append(" R").append(spReg).append("\n");
-        }
-
-        String[] words = callInstruction.trim().split("\\s+");
-        StringBuilder callLine = new StringBuilder();
-        for (String word : words) {
-            if (word.equals("SP")) {
-                callLine.append("R").append(spReg).append(" ");
-            } else if (AffecterReg.containsKey(word)) {
-                int reg = AffecterReg.get(word);
-                callLine.append("R").append(reg).append(" ");
-            } else {
-                callLine.append(word).append(" ");
-            }
-        }
-        code.append(callLine.toString().trim()).append("\n");
-
-        for (int i = regsToSave.size() - 1; i >= 0; i--) {
-            int reg = regsToSave.get(i);
-            code.append("LD R").append(reg).append(" R").append(spReg).append("\n");
-            code.append("ADDi R").append(spReg).append(" R").append(spReg).append(" 4\n");
-        }
-
         return code.toString();
     }
 
-    private String genererRestaurationRET(String retInstruction) {
-        return retInstruction + "\n";
+    /**
+     * Appel de fonction : sauvegarde les registres encore utiles après l'appel, réserve
+     * une zone de pile pour les variables en mémoire de la fonction, puis restaure le tout.
+     */
+    private String genererAppel(String instruction, String fonction) {
+        HashSet<String> utiles = new HashSet<>(calculLV.getLVexit(instruction));
+        utiles.remove(cfg.getRetour(fonction));
+        utiles.remove("R0");
+        utiles.removeAll(varsEnMemoire);
+
+        TreeSet<Integer> aSauver = new TreeSet<>();
+        for (String var : utiles) {
+            aSauver.add(AffecterReg.get(var));
+        }
+
+        StringBuilder code = new StringBuilder();
+        for (int reg : aSauver) {
+            code.append("SUBi R").append(SP_REG).append(" R").append(SP_REG).append(" 1\n");
+            code.append("ST R").append(reg).append(" R").append(SP_REG).append("\n");
+        }
+        int cadre = varsEnMemoire.size();
+        if (cadre > 0) code.append("SUBi R").append(SP_REG).append(" R").append(SP_REG).append(" ").append(cadre).append("\n");
+        code.append("CALL ").append(fonction).append("\n");
+        if (cadre > 0) code.append("ADDi R").append(SP_REG).append(" R").append(SP_REG).append(" ").append(cadre).append("\n");
+        for (int reg : aSauver.descendingSet()) {
+            code.append("LD R").append(reg).append(" R").append(SP_REG).append("\n");
+            code.append("ADDi R").append(SP_REG).append(" R").append(SP_REG).append(" 1\n");
+        }
+        return code.toString();
     }
 
     public void reecritureOutput() {
         String texte = reecriture();
         Path output = Path.of("prog.asm");
 
-        try {
-            BufferedWriter writer = Files.newBufferedWriter(output);
+        try (BufferedWriter writer = Files.newBufferedWriter(output)) {
             writer.write(texte);
-            writer.close();
             System.out.println("\nFichier prog.asm généré avec succès.");
         } catch (IOException e) {
             System.err.println("Erreur lors de l'écriture du fichier : " + e.getMessage());
