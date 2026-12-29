@@ -1,11 +1,8 @@
 <?php
+require_once __DIR__ . '/../config/auth.php';
 require_once('../config/db.php');
 require_once('../vendor/autoload.php');
 include('sidebar.php');
-// Activer l'affichage des erreurs pour le débogage
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
-error_reporting(E_ALL);
 
 // Initialisation de Twig
 $loader = new \Twig\Loader\FilesystemLoader('../templates');

@@ -36,7 +36,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $user = $query->fetch(PDO::FETCH_ASSOC);
 
             if ($user) {
-                // Connexion réussie
+                // Connexion réussie : nouvel identifiant de session, contre la fixation de session
+                session_regenerate_id(true);
                 $_SESSION['user'] = $user;
                 $_SESSION['role'] = $role;
                 header("Location: accueil.php");

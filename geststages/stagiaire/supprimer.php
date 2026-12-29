@@ -1,6 +1,6 @@
 <?php
+require_once __DIR__ . '/../config/auth.php';
 require_once('../config/db.php');
-include('sidebar.php');
 if (!isset($_GET['id'])) {
     die("ID de l'étudiant manquant.");
 }

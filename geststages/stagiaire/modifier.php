@@ -1,7 +1,7 @@
 <?php
+require_once __DIR__ . '/../config/auth.php';
 require_once('../config/db.php');
 require_once('../vendor/autoload.php');
-include('sidebar.php');
 if (!isset($_GET['id'])) {
     die("ID de l'étudiant manquant.");
 }
@@ -41,6 +41,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header("Location: liste.php");
     exit;
 }
+
+// Affichée après le traitement du formulaire : une redirection est impossible après du HTML
+include('sidebar.php');
 
 // Fetch current student details
 $query = $pdo->prepare("SELECT * FROM etudiant WHERE num_etudiant = :num_etudiant");

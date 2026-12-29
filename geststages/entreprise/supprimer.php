@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../config/auth_professeur.php';
 include('../config/db.php');
 
 if (isset($_GET['id'])) {
@@ -16,7 +17,7 @@ if (isset($_GET['id'])) {
         header("Location: liste.php?message=Entreprise supprimée avec succès.");
         exit;
     } catch (PDOException $e) {
-        header("Location: liste.php?error=Erreur lors de la suppression : " . $e->getMessage());
+        header("Location: liste.php?error=" . urlencode("Erreur lors de la suppression : " . $e->getMessage()));
         exit;
     }
 } else {

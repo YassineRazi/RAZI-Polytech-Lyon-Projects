@@ -18,7 +18,7 @@ if (!isset($_SESSION['user'])) {
 <body>
     <?php include 'sidebar.php'; ?>
     <div class="main-content">
-        <h1>Bienvenue, <?= htmlspecialchars($_SESSION['user']['prenom'] ?? 'Utilisateur') ?>!</h1>
+        <h1>Bienvenue, <?= htmlspecialchars($_SESSION['user']['prenom_etudiant'] ?? $_SESSION['user']['prenom_prof'] ?? 'Utilisateur') ?>!</h1>
         <p>Vous êtes connecté en tant que <?= htmlspecialchars($_SESSION['role']) ?>.</p>
     </div>
 </body>

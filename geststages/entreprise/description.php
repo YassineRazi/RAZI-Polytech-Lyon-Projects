@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../config/auth.php';
 require '../config/db.php';
 require '../vendor/autoload.php';
 

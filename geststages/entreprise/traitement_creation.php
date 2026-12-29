@@ -1,11 +1,7 @@
 <?php
+require_once __DIR__ . '/../config/auth_professeur.php';
 include('../config/db.php'); // Connexion à la base de données
-session_start(); // Si besoin de stocker des messages dans la session
 
-// Activer les erreurs pour le débogage
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
-error_reporting(E_ALL);
 
 // Vérification des données du formulaire
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

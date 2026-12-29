@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../config/auth.php';
 include '../config/db.php';
 include('sidebar.php');
 // Récupérer les professeurs liés à une entreprise
@@ -21,7 +22,7 @@ $professeurs = $query->fetchAll(PDO::FETCH_ASSOC);
         <h1>Professeurs liés à l'entreprise</h1>
         <ul>
             <?php foreach ($professeurs as $professeur): ?>
-                <li><?= $professeur['nom_prof'] ?> <?= $professeur['prenom_prof'] ?></li>
+                <li><?= htmlspecialchars($professeur['nom_prof']) ?> <?= htmlspecialchars($professeur['prenom_prof']) ?></li>
             <?php endforeach; ?>
         </ul>
     </div>
