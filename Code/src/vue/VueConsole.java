@@ -23,7 +23,6 @@ import java.util.Scanner;
  * 1. Initialiser les gestionnaires d'affichage (Handlers) selon le type de jeu (MVC).
  * 2. Gérer la boucle de saisie des coups par l'utilisateur via le {@link Scanner}.
  * </p>
- * * @author Votre Nom
  * @version 2.0
  */
 public class VueConsole implements Runnable {
