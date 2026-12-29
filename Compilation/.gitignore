@@ -6,3 +6,13 @@ out/
 # OS
 .DS_Store
 Thumbs.db
+
+# Éditeurs
+.idea/
+.vscode/
+*.iml
+
+# Fichiers recréés à chaque lancement
+prog.asm
+code_semi_compile.asm
+sorties.txt
