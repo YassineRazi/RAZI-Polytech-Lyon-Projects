@@ -1,0 +1,7 @@
+# Cache Twig, recréé automatiquement
+geststages/cache/*
+!geststages/cache/.gitkeep
+
+# macOS
+.DS_Store
+__MACOSX/
