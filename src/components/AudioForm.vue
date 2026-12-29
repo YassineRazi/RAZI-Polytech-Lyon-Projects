@@ -8,7 +8,7 @@
       <input 
         type="text" 
         v-model="newAudioUrl" 
-        placeholder="Entrez un lien audio (ex: https://example.com/audio.mp3)" 
+        placeholder="Entrez un lien audio (.mp3) ou YouTube" 
       />
       <!-- Bouton pour soumettre le lien audio -->
       <button type="submit">Ajouter</button>

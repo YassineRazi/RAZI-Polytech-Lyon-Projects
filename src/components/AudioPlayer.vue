@@ -1,7 +1,21 @@
 <template>
   <div v-if="currentAudio">
     <!-- Audio player sans l'attribut 'controls' -->
-    <audio ref="audioPlayer" :src="currentAudio.src" @ended="onAudioEnded" @timeupdate="updateTime" @play="isPlaying = true" @pause="isPlaying = false" autoplay></audio>
+    <YoutubePlayer
+      v-if="videoId"
+      ref="youtubePlayer"
+      :key="currentAudio.src"
+      :videoId="videoId"
+      :volume="volume"
+      @play="isPlaying = true"
+      @pause="isPlaying = false"
+      @ended="onAudioEnded"
+      @time="(temps, duree) => { currentTime = temps; duration = duree; }"
+      @erreur="message => erreur = message"
+    />
+    <audio v-else ref="audioPlayer" @loadedmetadata="changeVolume" @error="onAudioError" :src="currentAudio.src" @ended="onAudioEnded" @timeupdate="updateTime" @play="isPlaying = true" @pause="isPlaying = false" autoplay></audio>
+
+    <p v-if="erreur" class="alert alert-danger">{{ erreur }}</p>
 
     <!-- Affichage de la durée totale et du temps actuel -->
     <div class="audio-info">
@@ -29,7 +43,11 @@
 </template>
 
 <script>
+import YoutubePlayer from './YoutubePlayer.vue';
+import { youtubeId } from '../youtube.js';
+
 export default {
+  components: { YoutubePlayer },
   props: {
     playlist: {
       type: Array,
@@ -49,6 +67,7 @@ export default {
   data() {
     return {
       isPlaying: false,
+      erreur: '',
       volume: 100,
       currentTime: 0,
       duration: 0
@@ -57,22 +76,52 @@ export default {
   computed: {
     currentAudio() {
       return this.playlist[this.currentAudioIndex];
+    },
+    videoId() {
+      return this.currentAudio ? youtubeId(this.currentAudio.src) : null;
+    }
+  },
+  watch: {
+    // Nouveau titre : on repart de zéro
+    'currentAudio.src'() {
+      this.erreur = '';
+      this.isPlaying = false;
+      this.currentTime = 0;
+      this.duration = 0;
     }
   },
   methods: {
-    playPauseAudio() {
-      const audio = this.$refs.audioPlayer;
-      if (this.isPlaying) {
-        audio.pause();
+    // Le lecteur affiché : celui de YouTube ou la balise audio
+    lecteur() {
+      return this.videoId ? this.$refs.youtubePlayer : this.$refs.audioPlayer;
+    },
+    lire() {
+      const lecture = this.lecteur().play();
+      // Un lien illisible est déjà signalé par onAudioError
+      if (lecture) lecture.catch(() => {});
+    },
+    allerA(secondes) {
+      if (this.videoId) {
+        this.lecteur().allerA(secondes);
       } else {
-        audio.play();
+        this.lecteur().currentTime = secondes;
+      }
+    },
+    playPauseAudio() {
+      if (this.isPlaying) {
+        this.lecteur().pause();
+      } else {
+        this.lire();
       }
       // isPlaying est mis à jour par les événements play et pause du lecteur
     },
     stopAudio() {
-      const audio = this.$refs.audioPlayer;
-      audio.pause();
-      audio.currentTime = 0;
+      this.lecteur().pause();
+      this.allerA(0);
+    },
+    onAudioError() {
+      this.isPlaying = false;
+      this.erreur = "Ce lien n'est pas lisible. Utilisez un lien direct vers un fichier audio (.mp3) ou un lien YouTube.";
     },
     updateTime() {
       const audio = this.$refs.audioPlayer;
@@ -83,12 +132,14 @@ export default {
       this.duration = Number.isFinite(audio.duration) ? audio.duration : 0;
     },
     seekAudio() {
-      const audio = this.$refs.audioPlayer;
-      audio.currentTime = this.currentTime;
+      this.allerA(this.currentTime);
     },
     changeVolume() {
-      const audio = this.$refs.audioPlayer;
-      audio.volume = this.volume / 100;
+      if (this.videoId) {
+        this.lecteur().changerVolume(this.volume);
+      } else {
+        this.lecteur().volume = this.volume / 100;
+      }
     },
     formatTime(seconds) {
       const minutes = Math.floor(seconds / 60);
@@ -99,8 +150,8 @@ export default {
       const nextIndex = (this.currentAudioIndex + 1) % this.playlist.length;
       if (this.repeatMode === 'track' || (this.repeatMode === 'list' && nextIndex === this.currentAudioIndex)) {
         // Répéter le même titre (ou une liste d'un seul titre)
-        this.$refs.audioPlayer.currentTime = 0;
-        this.$refs.audioPlayer.play();
+        this.allerA(0);
+        this.lire();
       } else if (this.repeatMode === 'list') {
         // Passer au titre suivant ou répéter la liste
         this.$emit('play-audio', nextIndex);
