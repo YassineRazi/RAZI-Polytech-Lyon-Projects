@@ -1,45 +1,65 @@
 <template>
-  <div v-if="currentAudio">
-    <!-- Audio player sans l'attribut 'controls' -->
-    <YoutubePlayer
-      v-if="videoId"
-      ref="youtubePlayer"
-      :key="currentAudio.src"
-      :videoId="videoId"
-      :volume="volume"
-      @play="isPlaying = true"
-      @pause="isPlaying = false"
-      @ended="onAudioEnded"
-      @time="(temps, duree) => { currentTime = temps; duration = duree; }"
-      @erreur="message => erreur = message"
-    />
-    <audio v-else ref="audioPlayer" @loadedmetadata="changeVolume" @error="onAudioError" :src="currentAudio.src" @ended="onAudioEnded" @timeupdate="updateTime" @play="isPlaying = true" @pause="isPlaying = false" autoplay></audio>
+  <section class="panneau" aria-label="Lecteur">
+    <template v-if="currentAudio">
+      <YoutubePlayer
+        v-if="videoId"
+        ref="youtubePlayer"
+        :key="currentAudio.src"
+        :videoId="videoId"
+        :volume="volume"
+        @play="isPlaying = true"
+        @pause="isPlaying = false"
+        @ended="onAudioEnded"
+        @time="(temps, duree) => { currentTime = temps; duration = duree; }"
+        @titre="$emit('titre', $event)"
+        @erreur="message => erreur = message"
+      />
+      <audio v-else ref="audioPlayer" @loadedmetadata="changeVolume" @error="onAudioError" :src="currentAudio.src" @ended="onAudioEnded" @timeupdate="updateTime" @play="isPlaying = true" @pause="isPlaying = false" autoplay></audio>
+    </template>
 
-    <p v-if="erreur" class="alert alert-danger">{{ erreur }}</p>
+    <!-- Vinyle, qui tourne pendant la lecture (YouTube montre sa vidéo à la place) -->
+    <div v-if="!videoId" class="vinyle" :class="{ tourne: isPlaying }" aria-hidden="true"></div>
 
-    <!-- Affichage de la durée totale et du temps actuel -->
-    <div class="audio-info">
-      <span>{{ formatTime(currentTime) }} / {{ formatTime(duration) }}</span>
+    <p class="titre">{{ currentAudio ? currentAudio.name : 'Choisissez un titre' }}</p>
+    <p v-if="erreur" class="erreur" role="alert">{{ erreur }}</p>
+
+    <!-- Position de lecture -->
+    <input type="range" aria-label="Position" min="0" :max="duration" step="any" :disabled="!currentAudio" v-model.number="currentTime" @input="seekAudio" />
+    <div class="temps doux">
+      <span>{{ formatTime(currentTime) }}</span>
+      <span>{{ formatTime(duration) }}</span>
     </div>
 
-    <!-- Contrôles personnalisés -->
-    <div class="audio-controls">
-      <button @click="playPauseAudio">{{ isPlaying ? 'Pause' : 'Play' }}</button>
-      <button @click="stopAudio">Stop</button>
-
-      <!-- Contrôle de la position de lecture -->
-      <div>
-        <input type="range" min="0" :max="duration" v-model.number="currentTime" @input="seekAudio" />
-        <div class="range-value">{{ formatTime(currentTime) }} / {{ formatTime(duration) }}</div>
-      </div>
-      
-      <!-- Contrôle du volume -->
-      <div>
-        <input type="range" min="0" max="100" v-model.number="volume" @input="changeVolume" />
-        <div class="range-value">{{ volume }}%</div>
-      </div>
+    <div class="commandes">
+      <button aria-label="Titre précédent" :disabled="!plusieurs" @click="changerTitre(-1)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2.500v12H6zM19 6v12l-9-6z" /></svg>
+      </button>
+      <button class="principal" :aria-label="isPlaying ? 'Pause' : 'Lire'" :disabled="!currentAudio" @click="playPauseAudio">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="isPlaying ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5v14l11-7z'" /></svg>
+      </button>
+      <button aria-label="Stop" :disabled="!currentAudio" @click="stopAudio">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 6.500h11v11h-11z" /></svg>
+      </button>
+      <button aria-label="Titre suivant" :disabled="!plusieurs" @click="changerTitre(1)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.500 6H18v12h-2.500zM5 6v12l9-6z" /></svg>
+      </button>
     </div>
-  </div>
+
+    <label class="volume">
+      <span>Volume</span>
+      <input type="range" min="0" max="100" v-model.number="volume" @input="changeVolume" />
+      <span class="valeur">{{ volume }}%</span>
+    </label>
+
+    <!-- Mode de répétition -->
+    <fieldset>
+      <legend>Répéter</legend>
+      <label v-for="mode in modes" :key="mode.valeur">
+        <input type="radio" name="repetition" class="cache" :value="mode.valeur" :checked="repeatMode === mode.valeur" @change="$emit('update:repeatMode', mode.valeur)" />
+        <span>{{ mode.nom }}</span>
+      </label>
+    </fieldset>
+  </section>
 </template>
 
 <script>
@@ -63,11 +83,16 @@ export default {
       default: 'none'
     }
   },
-  emits: ['play-audio'],
+  emits: ['play-audio', 'update:repeatMode', 'lecture', 'titre'],
   data() {
     return {
       isPlaying: false,
       erreur: '',
+      modes: [
+        { valeur: 'none', nom: 'Non' },
+        { valeur: 'track', nom: 'Le titre' },
+        { valeur: 'list', nom: 'La liste' }
+      ],
       volume: 100,
       currentTime: 0,
       duration: 0
@@ -77,11 +102,17 @@ export default {
     currentAudio() {
       return this.playlist[this.currentAudioIndex];
     },
+    plusieurs() {
+      return this.currentAudio !== undefined && this.playlist.length > 1;
+    },
     videoId() {
       return this.currentAudio ? youtubeId(this.currentAudio.src) : null;
     }
   },
   watch: {
+    isPlaying(valeur) {
+      this.$emit('lecture', valeur);
+    },
     // Nouveau titre : on repart de zéro
     'currentAudio.src'() {
       this.erreur = '';
@@ -134,7 +165,13 @@ export default {
     seekAudio() {
       this.allerA(this.currentTime);
     },
+    // Titre précédent (-1) ou suivant (1), en boucle
+    changerTitre(pas) {
+      const n = this.playlist.length;
+      this.$emit('play-audio', (this.currentAudioIndex + pas + n) % n);
+    },
     changeVolume() {
+      if (!this.lecteur()) return; // aucun titre choisi
       if (this.videoId) {
         this.lecteur().changerVolume(this.volume);
       } else {
@@ -165,29 +202,40 @@ export default {
 </script>
 
 <style scoped>
-.audio-info {
-  margin-bottom: 10px;
+.vinyle {
+  width: min(100%, 260px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--fond) 0 3%, var(--ambre) 3.5% 9%, var(--cerise) 9.5% 17%, transparent 17.5%),
+    conic-gradient(from 20deg, #ffffff00, #ffffff24, #ffffff00 18%, #ffffff00 50%, #ffffff24 58%, #ffffff00 68%),
+    repeating-radial-gradient(circle, #0c0709 0 3px, #1d1215 3px 5px);
+  box-shadow: 0 0 0 8px #0c0709, 0 18px 40px rgb(0 0 0 / .45);
+  animation: tourner 3s linear infinite paused;
 }
+.tourne { animation-play-state: running; }
+@keyframes tourner { to { transform: rotate(1turn); } }
 
-.audio-controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-direction: column;
-}
+.titre { margin: 26px 0 14px; font: 400 1.25rem/1.3 var(--titre); text-align: center; overflow-wrap: anywhere; }
+.erreur { margin-bottom: 14px; padding: 10px 14px; border-radius: 10px; color: #fff; background: #a3212a; }
+.temps { display: flex; justify-content: space-between; font-size: .9rem; font-variant-numeric: tabular-nums; }
 
-.audio-controls div {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
+.commandes { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 16px 0 20px; }
+.commandes button { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--bord); }
+.commandes button:hover:not(:disabled) { background: #63383f; }
+.commandes .principal { width: 66px; height: 66px; color: var(--encre); background: var(--ambre); }
+.commandes .principal:hover:not(:disabled) { background: #ffc76b; }
+svg { width: 24px; height: 24px; fill: currentColor; }
+.principal svg { width: 34px; height: 34px; }
 
-.audio-controls input[type="range"] {
-  width: 200px;
-}
+.volume { display: flex; align-items: center; gap: 12px; }
+.valeur { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
 
-.range-value {
-  font-size: 14px;
-  margin-top: 5px;
-}
+fieldset { display: flex; align-items: center; gap: 4px; margin: 18px 0 0; padding: 0; border: 0; }
+legend { float: left; margin-right: 14px; padding: 0; }
+fieldset span { display: block; padding: 7px 13px; border-radius: 999px; white-space: nowrap; cursor: pointer; }
+fieldset span:hover { background: var(--bord); }
+fieldset input:checked + span { color: var(--encre); background: var(--creme); font-weight: 700; }
+fieldset input:focus-visible + span { outline: 3px solid var(--ambre); outline-offset: 2px; }
 </style>

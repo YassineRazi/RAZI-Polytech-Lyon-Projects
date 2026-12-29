@@ -10,7 +10,7 @@ export default {
     videoId: { type: String, required: true },
     volume: { type: Number, default: 100 }
   },
-  emits: ['play', 'pause', 'ended', 'time', 'erreur'],
+  emits: ['play', 'pause', 'ended', 'time', 'titre', 'erreur'],
   async mounted() {
     let YT;
     try {
@@ -26,8 +26,8 @@ export default {
     const cible = document.createElement('div');
     this.$refs.cadre.appendChild(cible);
     this.lecteur = new YT.Player(cible, {
-      width: 320,
-      height: 200,
+      width: '100%',
+      height: '100%',
       videoId: this.videoId,
       playerVars: { autoplay: 1, playsinline: 1 },
       events: {
@@ -38,7 +38,10 @@ export default {
           this.minuterie = setInterval(this.envoyerTemps, 250);
         },
         onStateChange: ({ data }) => {
-          if (data === YT.PlayerState.PLAYING) this.$emit('play');
+          if (data === YT.PlayerState.PLAYING) {
+            this.$emit('play');
+            this.$emit('titre', this.lecteur.getVideoData().title);
+          }
           if (data === YT.PlayerState.PAUSED) this.$emit('pause');
           if (data === YT.PlayerState.ENDED) this.$emit('ended');
         },
@@ -76,8 +79,6 @@ export default {
 </script>
 
 <style scoped>
-.youtube {
-  margin: 10px 0;
-  text-align: center;
-}
+.youtube { aspect-ratio: 16 / 9; min-height: 200px; width: 100%; border-radius: 12px; overflow: hidden; background: #000; }
+.youtube :deep(iframe) { display: block; width: 100%; height: 100%; border: 0; }
 </style>

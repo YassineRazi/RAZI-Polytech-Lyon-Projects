@@ -1,24 +1,17 @@
 <template>
-  <div>
-    <!-- Titre pour ajouter un lien -->
-    <h2>Ajouter un lien</h2>
-    <!-- Formulaire pour entrer un lien audio -->
-    <form @submit.prevent="addAudio">
-      <!-- Champ de saisie pour l'URL de l'audio -->
-      <input 
-        type="text" 
-        v-model="newAudioUrl" 
-        placeholder="Entrez un lien audio (.mp3) ou YouTube" 
-      />
-      <!-- Bouton pour soumettre le lien audio -->
-      <button type="submit">Ajouter</button>
+  <section class="panneau">
+    <h2>Ajouter un titre</h2>
+    <form class="ligne" @submit.prevent="addAudio">
+      <label for="lien" class="cache">Lien audio ou YouTube</label>
+      <input id="lien" class="champ" type="text" v-model="newAudioUrl" placeholder="Lien YouTube ou .mp3" />
+      <button class="bouton" type="submit">Ajouter</button>
     </form>
-
-    <!-- Titre pour télécharger un fichier -->
-    <h2>Ou téléchargez un fichier MP3</h2>
-    <!-- Entrée pour sélectionner un fichier MP3 local -->
-    <input type="file" @change="uploadFile" accept="audio/mpeg" />
-  </div>
+    <!-- Sélection d'un fichier audio local -->
+    <label class="fichier">
+      <input type="file" class="cache" @change="uploadFile" accept="audio/*" />
+      <span>Choisir un fichier sur mon ordinateur</span>
+    </label>
+  </section>
 </template>
 
 <script>
@@ -42,14 +35,23 @@ export default {
     uploadFile(event) {
       // Récupère le fichier sélectionné par l'utilisateur
       const file = event.target.files[0];
-      // Vérifie que le fichier est un fichier MP3
-      if (file && file.type === 'audio/mpeg') {
+      if (file) {
         // Génère une URL temporaire pour accéder au fichier
         const fileUrl = URL.createObjectURL(file);
         // Émet un événement vers le parent avec les informations du fichier
-        this.$emit('upload-file', { name: file.name, src: fileUrl, type: 'file' });
+        this.$emit('upload-file', { name: file.name.replace(/\.\w+$/, ''), src: fileUrl, type: 'file' });
+        // Permet de choisir à nouveau le même fichier
+        event.target.value = '';
       }
     }
   }
 };
 </script>
+
+<style scoped>
+form { margin: 14px 0 12px; }
+.fichier { cursor: pointer; }
+.fichier span { color: var(--ambre); text-decoration: underline; text-underline-offset: 4px; }
+.fichier:hover span { color: #ffc76b; }
+.fichier input:focus-visible + span { outline: 3px solid var(--ambre); outline-offset: 4px; border-radius: 4px; }
+</style>

@@ -1,5 +1,6 @@
 import { createApp } from 'vue'; // Importation de la fonction pour créer une application Vue
 import App from './App.vue'; // Importation du composant racine App
+import './style.css'; // Styles communs à toutes les pages
 import router from './router'; // Importation de la configuration du routeur Vue
 
 // Les fichiers importés ont une URL temporaire, invalide après un rechargement :

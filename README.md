@@ -1,6 +1,6 @@
 # Jukebox
 
-Lecteur de musique dans le navigateur, fait avec Vue 3 : listes de lecture sauvegardées, ajout par lien ou par fichier MP3, modes de répétition, volume et position de lecture. Projet réalisé en binôme à Polytech Lyon.
+Lecteur de musique dans le navigateur, fait avec Vue 3 : listes de lecture sauvegardées, ajout par lien audio, par lien YouTube ou par fichier, modes de répétition, volume et position de lecture. Projet réalisé en binôme à Polytech Lyon.
 
 ## Lancer le projet
 
