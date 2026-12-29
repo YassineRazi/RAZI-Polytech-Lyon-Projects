@@ -154,11 +154,14 @@ dd { margin: 2px 0 0; font-size: 1.06rem; overflow-wrap: anywhere; }
 .faq summary::marker { color: var(--menthe); }
 .faq details p { padding: 0 0 18px 18px; color: var(--doux); max-width: 65ch; }
 
+@media (max-width: 860px) {
+  .barre > div { justify-content: space-between; }
+  .barre nav { order: 1; flex: 1 0 100%; }
+}
 @media (max-width: 640px) {
   .chrono li { grid-template-columns: minmax(0, 1fr); }
   .bornes { margin-left: 0; }
-  .barre > div { justify-content: space-between; }
-  .barre nav { order: 1; flex: 1 0 100%; justify-content: space-between; }
+  .barre nav { justify-content: space-between; }
   .barre nav a { padding: 8px 4px; }
   .panneau { padding: 18px; }
   .panneau.tableau { padding: 0; }
