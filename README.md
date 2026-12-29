@@ -1,5 +1,21 @@
-[![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/Czpw_ePo)
-# Boîte musicale
+# Jukebox
+
+Lecteur de musique dans le navigateur, fait avec Vue 3 : listes de lecture sauvegardées, ajout par lien ou par fichier MP3, modes de répétition, volume et position de lecture. Projet réalisé en binôme à Polytech Lyon.
+
+## Lancer le projet
+
+```bash
+npm install
+npm run dev
+```
+
+Le compte rendu est dans [Rapport.md](Rapport.md).
+
+---
+
+# Sujet
+
+## Boîte musicale
 
 Dans cet exercice, vous devez créer une application web pour gérer une liste de lecture des titres musicaux (playlist).
 

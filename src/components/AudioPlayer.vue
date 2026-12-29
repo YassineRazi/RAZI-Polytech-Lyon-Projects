@@ -1,7 +1,7 @@
 <template>
   <div v-if="currentAudio">
     <!-- Audio player sans l'attribut 'controls' -->
-    <audio ref="audioPlayer" :src="currentAudio.src" @ended="onAudioEnded" @timeupdate="updateTime" autoplay></audio>
+    <audio ref="audioPlayer" :src="currentAudio.src" @ended="onAudioEnded" @timeupdate="updateTime" @play="isPlaying = true" @pause="isPlaying = false" autoplay></audio>
 
     <!-- Affichage de la durée totale et du temps actuel -->
     <div class="audio-info">
@@ -15,13 +15,13 @@
 
       <!-- Contrôle de la position de lecture -->
       <div>
-        <input type="range" min="0" :max="duration" v-model="currentTime" @input="seekAudio" />
+        <input type="range" min="0" :max="duration" v-model.number="currentTime" @input="seekAudio" />
         <div class="range-value">{{ formatTime(currentTime) }} / {{ formatTime(duration) }}</div>
       </div>
       
       <!-- Contrôle du volume -->
       <div>
-        <input type="range" min="0" max="100" v-model="volume" @input="changeVolume" />
+        <input type="range" min="0" max="100" v-model.number="volume" @input="changeVolume" />
         <div class="range-value">{{ volume }}%</div>
       </div>
     </div>
@@ -35,16 +35,17 @@ export default {
       type: Array,
       required: true
     },
+    // null quand aucun titre n'est sélectionné
     currentAudioIndex: {
       type: Number,
-      required: true
+      default: null
     },
     repeatMode: {
       type: String,
-      required: true,
       default: 'none'
     }
   },
+  emits: ['play-audio'],
   data() {
     return {
       isPlaying: false,
@@ -66,18 +67,18 @@ export default {
       } else {
         audio.play();
       }
-      this.isPlaying = !this.isPlaying;
+      // isPlaying est mis à jour par les événements play et pause du lecteur
     },
     stopAudio() {
       const audio = this.$refs.audioPlayer;
       audio.pause();
       audio.currentTime = 0;
-      this.isPlaying = false;
     },
     updateTime() {
       const audio = this.$refs.audioPlayer;
       this.currentTime = audio.currentTime;
-      this.duration = audio.duration;
+      // La durée vaut NaN tant que le fichier n'est pas chargé
+      this.duration = Number.isFinite(audio.duration) ? audio.duration : 0;
     },
     seekAudio() {
       const audio = this.$refs.audioPlayer;
@@ -93,14 +94,13 @@ export default {
       return `${minutes}:${remainingSeconds < 10 ? '0' + remainingSeconds : remainingSeconds}`;
     },
     onAudioEnded() {
-      if (this.repeatMode === 'track') {
-        // Répéter le même titre
+      const nextIndex = (this.currentAudioIndex + 1) % this.playlist.length;
+      if (this.repeatMode === 'track' || (this.repeatMode === 'list' && nextIndex === this.currentAudioIndex)) {
+        // Répéter le même titre (ou une liste d'un seul titre)
         this.$refs.audioPlayer.currentTime = 0;
         this.$refs.audioPlayer.play();
-        this.isPlaying = true;
       } else if (this.repeatMode === 'list') {
         // Passer au titre suivant ou répéter la liste
-        const nextIndex = (this.currentAudioIndex + 1) % this.playlist.length;
         this.$emit('play-audio', nextIndex);
       } else {
         // Aucun mode de répétition

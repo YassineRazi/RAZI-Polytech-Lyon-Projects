@@ -2,7 +2,7 @@
   <div>
     <!-- Barre de navigation -->
     <nav class="navbar navbar-expand-lg navbar-dark">
-      <a class="navbar-brand" href="#">Projet Juxebox Guesmi Mohamed Amine et Razi Yassine</a>
+      <a class="navbar-brand" href="#">Projet Jukebox</a>
     </nav>
     <div class="container">
       <h1 class="my-4">Gérer les listes de lecture</h1>
@@ -43,7 +43,6 @@ export default {
   methods: {
     // Créer une nouvelle playlist
     createPlaylist() {
-      console.log('Creating playlist:', this.newPlaylistName);
       if (this.newPlaylistName.trim()) {
         this.playlists.push({ name: this.newPlaylistName, tracks: [] });
         this.newPlaylistName = '';
@@ -52,34 +51,32 @@ export default {
     },
     // Sélectionner une playlist et naviguer vers la page d'accueil
     selectPlaylist(index) {
-      console.log('Selecting playlist index:', index);
       this.selectedPlaylistIndex = index;
       this.saveSelectedPlaylistIndex();
       this.$router.push('/');
     },
     // Supprimer une playlist
     deletePlaylist(index) {
-      console.log('Deleting playlist index:', index);
       this.playlists.splice(index, 1);
       if (index === this.selectedPlaylistIndex) {
         this.selectedPlaylistIndex = 0;
+      } else if (index < this.selectedPlaylistIndex) {
+        // La liste sélectionnée a reculé d'une place
+        this.selectedPlaylistIndex--;
       }
       this.savePlaylists();
       this.saveSelectedPlaylistIndex();
     },
     // Enregistrer les playlists dans le localStorage
     savePlaylists() {
-      console.log('Saving playlists:', this.playlists);
       localStorage.setItem('playlists', JSON.stringify(this.playlists));
     },
     // Enregistrer l'index de la playlist sélectionnée dans le localStorage
     saveSelectedPlaylistIndex() {
-      console.log('Saving selected playlist index:', this.selectedPlaylistIndex);
       localStorage.setItem('selectedPlaylistIndex', JSON.stringify(this.selectedPlaylistIndex));
     },
     // Naviguer vers la page d'accueil
     goToHomePage() {
-      console.log('Navigating to home page');
       this.$router.push('/');
     }
   }

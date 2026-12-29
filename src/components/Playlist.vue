@@ -33,6 +33,7 @@
 
 <script>
 export default {
+  emits: ['play-audio', 'remove-audio'],
   props: {
     // La playlist est passée en tant que prop depuis le composant parent
     playlist: {

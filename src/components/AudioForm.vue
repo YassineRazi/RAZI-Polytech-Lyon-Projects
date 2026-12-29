@@ -23,6 +23,7 @@
 
 <script>
 export default {
+  emits: ['add-audio', 'upload-file'],
   data() {
     return {
       // Variable pour stocker l'URL du nouvel audio

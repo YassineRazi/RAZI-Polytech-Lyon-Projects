@@ -1,7 +1,7 @@
 <template>
   <div>
     <nav class="navbar navbar-expand-lg navbar-dark">
-      <a class="navbar-brand" href="#">Projet Juxebox Guesmi Mohamed Amine et Razi Yassine</a>
+      <a class="navbar-brand" href="#">Projet Jukebox</a>
     </nav>
     <div class="container">
       <h1 class="my-4">Boîte Musicale</h1>
@@ -81,6 +81,9 @@ export default {
       this.currentPlaylist.tracks.splice(index, 1);
       if (wasPlaying) {
         this.currentAudioIndex = null;
+      } else if (this.currentAudioIndex !== null && index < this.currentAudioIndex) {
+        // Les titres suivants ont reculé d'une place
+        this.currentAudioIndex--;
       }
       this.savePlaylist();
     },
@@ -92,6 +95,11 @@ export default {
       const savedPlaylists = localStorage.getItem('playlists');
       if (savedPlaylists) {
         this.playlists = JSON.parse(savedPlaylists);
+      }
+      if (this.playlists.length === 0) {
+        // Premier lancement : on crée une liste pour pouvoir ajouter des titres
+        this.playlists.push({ name: 'Ma liste', tracks: [] });
+        this.selectedPlaylistIndex = 0;
       }
     }
   }
