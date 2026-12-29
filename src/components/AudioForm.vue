@@ -51,7 +51,7 @@ export default {
 <style scoped>
 form { margin: 14px 0 12px; }
 .fichier { cursor: pointer; }
-.fichier span { color: var(--ambre); text-decoration: underline; text-underline-offset: 4px; }
-.fichier:hover span { color: #ffc76b; }
-.fichier input:focus-visible + span { outline: 3px solid var(--ambre); outline-offset: 4px; border-radius: 4px; }
+.fichier span { color: var(--cyan); text-decoration: underline; text-underline-offset: 4px; }
+.fichier:hover span { color: #c3f9ff; }
+.fichier input:focus-visible + span { outline: 3px solid var(--cyan); outline-offset: 4px; border-radius: 4px; }
 </style>

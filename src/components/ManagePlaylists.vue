@@ -85,9 +85,9 @@ export default {
 form { margin: 24px 0; }
 form label { display: block; margin-bottom: 8px; font-weight: 700; }
 ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 18px; }
-li { display: flex; flex-direction: column; border-top: 4px solid var(--cerise); }
+li { display: flex; flex-direction: column; border-top: 3px solid var(--rose); }
 .tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 h2 { min-width: 0; overflow-wrap: anywhere; }
-.badge { flex: none; padding: 2px 10px; border-radius: 999px; font-size: .85rem; font-weight: 700; color: var(--encre); background: var(--creme); }
+.badge { flex: none; padding: 2px 10px; border-radius: 999px; font-size: .85rem; font-weight: 700; color: var(--encre); background: var(--cyan); }
 .actions { margin-top: auto; padding-top: 18px; }
 </style>

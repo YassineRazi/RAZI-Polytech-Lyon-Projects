@@ -2,7 +2,6 @@
   <section>
     <p v-if="playlist.length === 0" class="vide doux">Cette liste est vide. Ajoutez un premier titre juste au-dessus.</p>
     <ul v-else>
-      <!-- Chaque titre ressemble à une étiquette de juke-box -->
       <li v-for="(audio, index) in playlist" :key="index" :class="{ actif: index === currentAudioIndex }">
         <button
           class="lire"
@@ -14,6 +13,8 @@
           </svg>
         </button>
         <span class="nom" :title="audio.name">{{ audio.name }}</span>
+        <!-- Petit égaliseur sur le titre en cours -->
+        <span v-if="joue(index)" class="egaliseur" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         <button class="supprimer" :aria-label="'Supprimer ' + audio.name" @click="$emit('remove-audio', index)">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6.4 5 5 6.4 10.600 12 5 17.600 6.400 19 12 13.400 17.600 19 19 17.600 13.400 12 19 6.400 17.600 5 12 10.600z" />
@@ -57,12 +58,13 @@ li {
   align-items: center;
   gap: 14px;
   padding: 10px 12px;
-  border-radius: 10px;
-  color: var(--encre);
-  background: linear-gradient(var(--cerise), var(--cerise)) 0 100% / 100% 4px no-repeat var(--creme);
-  overflow: hidden;
+  border: 1px solid var(--bord);
+  border-radius: 14px;
+  background: var(--panneau);
+  transition: border-color .15s;
 }
-li.actif { background-color: var(--ambre); }
+li:hover { border-color: #5a4a96; }
+li.actif { border-color: var(--rose); background: linear-gradient(90deg, #ff5cad2e, #63f1ff14), var(--panneau); box-shadow: 0 0 34px -14px var(--rose); }
 .nom {
   flex: 1;
   min-width: 0;
@@ -75,11 +77,16 @@ li.actif { background-color: var(--ambre); }
 }
 .actif .nom { font-weight: 700; }
 button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
-button:focus-visible { outline-color: var(--encre); }
 svg { width: 22px; height: 22px; fill: currentColor; }
-.lire { color: var(--creme); background: var(--encre); }
-.lire:hover { background: var(--cerise); }
-.supprimer { color: var(--encre); background: transparent; }
-.supprimer:hover { background: rgb(42 23 28 / .14); }
+.lire { background: var(--bord); }
+.lire:hover, .actif .lire { color: var(--encre); background: var(--holo); }
+.supprimer { color: var(--doux); background: transparent; }
+.supprimer:hover { color: var(--texte); background: var(--bord); }
+.egaliseur { flex: none; display: flex; align-items: flex-end; gap: 3px; height: 22px; }
+.egaliseur i { width: 3px; height: 100%; border-radius: 2px; background: var(--cyan); transform-origin: bottom; animation: danser .9s ease-in-out infinite alternate; }
+.egaliseur i:nth-child(2) { animation-duration: .6s; }
+.egaliseur i:nth-child(3) { animation-duration: 1.1s; }
+.egaliseur i:nth-child(4) { animation-duration: .75s; }
+@keyframes danser { from { transform: scaleY(.2); } }
 .vide { padding: 28px; text-align: center; border: 1px dashed var(--bord); border-radius: var(--rayon); }
 </style>

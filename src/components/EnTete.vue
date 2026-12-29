@@ -19,10 +19,10 @@ header {
   justify-content: space-between;
   gap: 10px;
 }
-a { color: var(--creme); text-decoration: none; }
-.marque { font: 400 1.7rem/1 var(--titre); color: var(--ambre); }
+a { color: var(--texte); text-decoration: none; }
+.marque { font: 600 1.35rem/1.2 var(--titre); color: transparent; background: var(--holo); background-clip: text; }
 nav { display: flex; gap: 6px; }
 nav a { padding: 8px 14px; border-radius: 999px; font-weight: 500; }
 nav a:hover { background: var(--panneau); }
-nav a.router-link-exact-active { background: var(--creme); color: var(--encre); }
+nav a.router-link-exact-active { background: var(--panneau); box-shadow: inset 0 0 0 1px var(--cyan), 0 0 20px -6px var(--cyan); }
 </style>
