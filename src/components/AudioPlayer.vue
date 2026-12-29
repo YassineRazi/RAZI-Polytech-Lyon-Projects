@@ -76,6 +76,8 @@ export default {
     },
     updateTime() {
       const audio = this.$refs.audioPlayer;
+      // Le titre vient d'être supprimé : le lecteur n'existe plus
+      if (!audio) return;
       this.currentTime = audio.currentTime;
       // La durée vaut NaN tant que le fichier n'est pas chargé
       this.duration = Number.isFinite(audio.duration) ? audio.duration : 0;
